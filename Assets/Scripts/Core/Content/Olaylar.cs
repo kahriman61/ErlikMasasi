@@ -6,7 +6,7 @@ using static ErlikMasasi.Story.Condition;
 namespace ErlikMasasi.Content
 {
     /// <summary>
-    /// Bilinmez düğümlerinin olay havuzu: tuzaklar, armağanlar, pazarlıklar ve kurtarmaya gelinen ruhun izleri.
+    /// Bilinmez düğümlerinin olay havuzu: tuzaklar, armağanlar, pazarlıklar ve ustan Kökçe'nin izleri.
     /// Her olay bir run'da bir kez çıkar. Seçenek metinleri bedeli ve ödülü açıkça söyler.
     /// </summary>
     public static class Olaylar
@@ -123,7 +123,7 @@ namespace ErlikMasasi.Content
 
         public static readonly Dialogue RuhunIzi = new Dialogue(
             "ruhun_izi", null,
-            "Taşa kazınmış bir tamga: kurtarmaya geldiğin ruhun işareti. Biri onu buradan, daha da aşağıya geçirmiş.",
+            "Taşa kazınmış bir tamga: ustan Kökçe'nin işareti. Onu buradan, daha da aşağıya zincirle geçirmişler.",
             new[]
             {
                 new DialogueChoice("davul", "Tamgaya davulunla dokun (Ak)",

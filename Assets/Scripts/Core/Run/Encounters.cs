@@ -39,6 +39,9 @@ namespace ErlikMasasi.Run
         public MatchModifier[] Modifiers;
         public int RewardKut;
 
+        /// <summary>Kat beyinin sözleri (sıradan masalarda null).</summary>
+        public BossLines Lines;
+
         public bool IsBoss => Kind == TableKind.KatBeyi || Kind == TableKind.Erlik;
     }
 
@@ -102,6 +105,7 @@ namespace ErlikMasasi.Run
             OpponentDice = ZarKatalogu.Set(boss.DiceIds.ToArray()),
             Modifiers = new[] { KatBeyiHileleri.ForFloor(floor, saci) },
             RewardKut = 55 + 4 * floor,
+            Lines = KatBeyiSozleri.ForFloor(boss.Floor),
         };
 
         public static readonly IReadOnlyList<string> PortraitIds = new[]

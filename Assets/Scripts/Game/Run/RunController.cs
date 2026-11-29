@@ -74,7 +74,7 @@ namespace ErlikMasasi.Game.Run
             ShowMap();
 
             string body = first
-                ? "Ölmüş birinin ruhunu geri getirmek için davulunla kıl köprüden indin. Dönüş yolunu kaybettin; canın artık Erlik Han'ın elinde.\n\n\"Dokuz katı in, her katta oğlumu zarda yen. Sarayımda beni de yenersen canın senin.\""
+                ? "Ustan Ulu Kam Kökçe'nin ruhunu geri getirmek için onun davuluyla kıl köprüden indin. Dönüş yolunu kaybettin; canın artık Erlik Han'ın elinde.\n\n\"Dokuz katı in, her katta oğlumu zarda yen. Sarayımda beni de yenersen canın senin.\""
                 : $"Köprünün başında uyandın. Erlik güldü: \"Bir daha.\"\nBu {meta.Deaths}. ölümün.";
             modal.Show("Erlik Han", first ? "Kıl Köprü" : "Yine Köprü", body,
                 new[] { new ModalView.Option("Davulu kuşan ve in", null, color: Theme.Gold) }, "erlik", Theme.Blood);
@@ -106,8 +106,12 @@ namespace ErlikMasasi.Game.Run
             {
                 case MapNodeType.Masa:
                 case MapNodeType.ZorluMasa:
-                case MapNodeType.KatBeyi:
                     PlayTable(Encounters.Table(run, node.Type));
+                    break;
+                case MapNodeType.KatBeyi:
+                    TableSetup boss = Encounters.Table(run, node.Type);
+                    if (rematch) PlayTable(boss);
+                    else ShowBossIntro(boss);
                     break;
                 case MapNodeType.Ocak:
                     ShowOcak();
@@ -399,6 +403,15 @@ namespace ErlikMasasi.Game.Run
             }
         }
 
+        /// <summary>Kat beyinin masasına oturmadan önce sözü.</summary>
+        private void ShowBossIntro(TableSetup boss)
+        {
+            ShowMap();
+            modal.Show(boss.Theme, boss.Opponent, boss.Lines.Intro + $"\n\nHilesi: {boss.Hack}",
+                new[] { new ModalView.Option("Masaya otur", () => PlayTable(boss), color: Theme.Accent) },
+                boss.PortraitId);
+        }
+
         private void Descend(int floorBefore)
         {
             if (run.InPalace)
@@ -406,7 +419,7 @@ namespace ErlikMasasi.Game.Run
                 map.Visible = false;
                 masa.Visible = false;
                 modal.Show("Erlik Han", "Erlik'in Sarayı",
-                    "Dokuz oğlunu da yendin. Kıl köprünün dibinde gümüş taht, kemik masa. Erlik zarlarını avucunda sallıyor.\n\n\"Son masa. Kazanırsan canın senin.\"",
+                    "Dokuz oğlunu da yendin. Kıl köprü burada bitiyor; önünde kemik bir masa.\n" + KatBeyiSozleri.ForFloor(RunState.PalaceFloor).Intro,
                     new[] { new ModalView.Option("Masaya otur", () => PlayTable(Encounters.Table(run, MapNodeType.KatBeyi)), color: Theme.Accent) },
                     "erlik");
                 return;

@@ -119,15 +119,15 @@ namespace ErlikMasasi.Content
 
         public static readonly Dialogue ErlikFinal = new Dialogue(
             "erlik_final", "Erlik Han",
-            "Yenildiğini kabul ediyor; canın senin. Ama başka ne istediğini soruyor.",
+            "Yenildiğini kabul ediyor; canın senin. Kökçe zincirlerinin içinden sana bakıyor. Erlik başka ne istediğini soruyor.",
             new[]
             {
                 new DialogueChoice("can", "Sadece canımı istiyorum",
                     new[] { Effect.SetFlag(Flags.FinalCan) }),
-                new DialogueChoice("ruh", "Kurtarmaya geldiğim ruhu da ver",
+                new DialogueChoice("ruh", "Ustamı da ver",
                     new[] { Effect.SetFlag(Flags.FinalRuh) },
                     KarmaAtLeast(30)),
-                new DialogueChoice("takas", "Benim canımı al, onunkini bırak",
+                new DialogueChoice("takas", "Benim canımı al, ustamı bırak",
                     new[] { Effect.SetFlag(Flags.CanTakasi) },
                     All(KarmaAtLeast(0), Flag(Flags.RuhlaraYolActi))),
                 new DialogueChoice("taht", "Tahtını istiyorum",
@@ -138,22 +138,22 @@ namespace ErlikMasasi.Content
         public static readonly IReadOnlyList<Ending> Endings = new[]
         {
             new Ending("ulgenin_isigi", "Ülgen'in Işığı",
-                "Hem kendini hem kurtarmaya geldiğin ruhu yeryüzüne çıkarırsın. Bağışladığın Kerey Han köprüde size yol açar.",
+                "Hem kendini hem ustan Kökçe'yi yeryüzüne çıkarırsın. Bağışladığın Kerey Han köprüde size yol açar.",
                 100, All(Flag(Flags.FinalRuh), Flag(Flags.KereyBagislandi), KarmaAtLeast(60)), secret: true),
             new Ending("yeni_erlik", "Yeni Erlik",
                 "Erlik'in tahtına oturursun. Kızları sana diz çöker. Yeraltının yeni hanı artık sensin.",
                 100, All(Flag(Flags.ErlikTahti), KarmaAtMost(-70), AffinityAtLeast(Characters.ErlikKizlari, 2)), secret: true),
             new Ending("deli_dumrul", "Deli Dumrul'un Yolu",
-                "Kendi canını verip onunkini kurtarırsın. Ülgen bu fedakârlığı görür ve ikinizi de bağışlar.",
+                "Kendi canını verip ustanınkini kurtarırsın. Ülgen bu fedakârlığı görür ve ikinizi de bağışlar.",
                 90, Flag(Flags.CanTakasi)),
             new Ending("ak_kam", "Ak Kam",
-                "Kurtarmaya geldiğin ruhla birlikte bozkıra dönersin. Ama yeraltında bıraktıkların peşini bırakmaz.",
+                "Ustanla birlikte bozkıra dönersin. Davulu artık sen çalarsın; ama yeraltında bıraktıkların peşini bırakmaz.",
                 50, Flag(Flags.FinalRuh)),
             new Ending("kara_kam", "Kara Kam",
-                "Canını geri alırsın ama yukarı çıkamazsın. Artık Erlik'e hizmet eden bir kara kamsın.",
+                "Canını geri alırsın ama yukarı çıkamazsın. Artık Erlik'e hizmet eden bir kara kamsın; ustanın zincirlerini sen tutarsın.",
                 40, KarmaAtMost(-30)),
             new Ending("bozkira_donus", "Bozkıra Dönüş",
-                "Canını kurtarırsın, ama kurtarmaya geldiğin ruh aşağıda kalır. Davulun bir daha eskisi gibi çalmaz.",
+                "Canını kurtarırsın, ama ustan aşağıda kalır. Onun davulu bir daha eskisi gibi çalmaz.",
                 0),
         };
 

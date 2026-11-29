@@ -458,9 +458,8 @@ namespace ErlikMasasi.Game
             overlay.SetActive(true);
             overlayTitle.Text = won ? $"{setup.Opponent} yenildi!" : $"{setup.Opponent} kazandı";
             overlayTitle.color = won ? Theme.Teal : Theme.Accent;
-            string after = !won ? "Erlik bir canını aldı."
-                : setup.Kind == TableKind.KatBeyi ? "Kıl köprüden bir kat aşağı inebilirsin."
-                : setup.Kind == TableKind.Erlik ? "Erlik Han zarlarını masaya bıraktı."
+            string after = !won ? setup.Lines?.Taunt ?? "Erlik bir canını aldı."
+                : setup.Lines != null ? setup.Lines.Defeated
                 : $"+{setup.RewardKut} Kut";
             overlayText.Text = $"{match.Score(Side.Kam)} - {match.Score(Side.Rakip)}\n{after}";
             foreach (PixelDie die in dice) die.Hide();
