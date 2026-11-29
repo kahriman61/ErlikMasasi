@@ -53,16 +53,17 @@ namespace ErlikMasasi.Content
 
         public static readonly IReadOnlyList<BossInfo> Bosses = new[]
         {
-            new BossInfo(1, "Karaş Han", "Karanlık", "Tahtanın bazı haneleri karanlıkta, kendi pulların görünmez.", "Öğretici boss."),
-            new BossInfo(2, "Matır Han", "Kaba kuvvet", "Oyuna fazladan bir pulla başlar.", "Basit ama hissedilir dezavantaj."),
-            new BossInfo(3, "Şıngay Han", "Yankı", "Senin bir önceki zarını kendisi de kullanabilir.", "Büyük zarı harcarken düşündürür."),
-            new BossInfo(4, "Kömür Han", "Ateş", "Boşalttığın haneler birkaç tur yanar, kullanılamaz.", "Kapı kurmayı zorlaştırır."),
-            new BossInfo(5, "Badış Han", "Bataklık", "Bazı hanelerde pullar 1 eksik hareket eder.", "Erlik'in tükürdüğü bataklıklara gönderme."),
+            // Masadaki oyun: bas-kalk (Farkle tarzı). Hileler Zar/KatBeyiHileleri.cs'de.
+            new BossInfo(1, "Karaş Han", "Karanlık", "Her atışta zarlarından biri karanlıkta kalır, değerini göremezsin.", "Öğretici boss."),
+            new BossInfo(2, "Matır Han", "Kaba kuvvet", "Masaya 500 puan önde başlar.", "Basit ama hissedilir dezavantaj."),
+            new BossInfo(3, "Şıngay Han", "Yankı", "Turunun ilk atışında, senin son turda ayırdığın 1 ya da 5'i kendi zarına kopyalar.", "Seni değerli zarı ayırırken düşündürür."),
+            new BossInfo(4, "Kömür Han", "Ateş", "Bastığın turda en çok kullandığın yüz, sonraki turunda yanar ve puan yazmaz.", "Hep aynı yüze yaslanmayı cezalandırır."),
+            new BossInfo(5, "Badış Han", "Bataklık", "Turun ilk atışında zarlarından biri balçıkta: 5 zarla atarsın, ilk zarı ayırınca kurtulur.", "Erlik'in tükürdüğü bataklıklara gönderme."),
             new BossInfo(6, "Yabaş Han", "Hırsız", "Maç boyunca bir Joker slotunu mühürler.", "Joker bağımlı build'leri sınar."),
-            new BossInfo(7, "Temir Han", "Demir", "Açık pulu bir kez vurulmaz (demir zırh).", "Saldırgan oyunu cezalandırır."),
-            new BossInfo(8, "Uçar Han", "Kanat", "Pulları senin kapılarının üzerinden atlayabilir.", "Blok stratejisini kırar."),
-            new BossInfo(9, "Kerey Han", "Babasının gölgesi", "Her tur en kötü zarını bir kez yeniden atar.", "Yenilince hikâye seçimi."),
-            new BossInfo(10, "Erlik Han", "İlk hilebaz", "Üç zar atar, birini saklar; en iyi ikisini kullanır.", "Final. Saçı hilesini zayıflatır."),
+            new BossInfo(7, "Temir Han", "Demir", "İlk batışında demir zırhı tur puanını korur.", "Riskli oynayan rakibe karşı sabır ister."),
+            new BossInfo(8, "Uçar Han", "Kanat", "Elinde tek zar kalınca da sıcak zar sayılır, 6 zarla devam eder.", "Uzun turlar atar."),
+            new BossInfo(9, "Kerey Han", "Babasının gölgesi", "Her atışta en kötü zarını yeniden atar; her tur bir kez, batacağı atışı baştan atar.", "Yenilince hikâye seçimi."),
+            new BossInfo(10, "Erlik Han", "İlk hilebaz", "Her atışta bir fazla zar atar, işe yaramazını ağzında saklar; saklı 1 ya da 5'i sonraki turuna geri koyar.", "Final. Saçı saklamayı kapatır."),
         };
 
         public static readonly Dialogue KayipRuh = new Dialogue(
