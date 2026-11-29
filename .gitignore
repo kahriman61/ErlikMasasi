@@ -46,3 +46,6 @@ test-results*.xml
 # İşletim sistemi
 .DS_Store
 Thumbs.db
+
+# Oyun içi ekran görüntüleri
+/Screenshots/

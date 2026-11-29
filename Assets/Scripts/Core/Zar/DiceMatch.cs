@@ -74,6 +74,9 @@ namespace ErlikMasasi.Zar
         public int DiceLeft { get; private set; }
         public int[] CurrentRoll { get; private set; } = Array.Empty<int>();
 
+        /// <summary>En son atılan zarlar; batınca tur bitse de okunabilir (arayüzde batan atışı göstermek için).</summary>
+        public int[] LastRollValues { get; private set; } = Array.Empty<int>();
+
         /// <summary>Kam'ın göremediği zarın indeksi (Karaş Han), yoksa −1. Sadece arayüz için.</summary>
         public int DarkDieIndex { get; private set; } = -1;
 
@@ -130,6 +133,7 @@ namespace ErlikMasasi.Zar
             if (roll.Length != expected) throw new InvalidOperationException("Hile zar sayısını bozdu");
 
             CurrentRoll = roll;
+            LastRollValues = (int[])roll.Clone();
             firstRollOfTurn = false;
 
             if (!FarkleScoring.HasAnyScore(CurrentRoll, BurnedFaces()))
