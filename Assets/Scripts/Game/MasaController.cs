@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using ErlikMasasi.Content;
+using ErlikMasasi.Game.Run;
+using ErlikMasasi.Run;
 using ErlikMasasi.Game.Pixel;
 using ErlikMasasi.Game.UI;
 using ErlikMasasi.Zar;
@@ -20,7 +22,7 @@ namespace ErlikMasasi.Game
         private const int DiceY = 142;
         private const int DieStep = 36;
 
-        private static readonly string[] PortraitIds = { "karas", "matir", "singay", "komur", "badis", "yabas", "temir", "ucar", "kerey", "erlik" };
+
 
         [SerializeField, Range(1, 10)] private int floor = 1;
         [Tooltip("0 = her masada rastgele")]
@@ -33,7 +35,9 @@ namespace ErlikMasasi.Game
 
         private DiceMatch match;
         private ZarBot bot;
-        private BossInfo boss;
+        private TableSetup setup;
+        private Action<bool> onFinished;
+        private RectTransform panel;
         private bool busy;
 
         private PixelStage stage;
@@ -41,6 +45,7 @@ namespace ErlikMasasi.Game
         private PixelUi.ScoreBar kamBar;
         private UnityEngine.UI.Image bossPortrait;
         private PixelText floorLabel;
+        private PixelText statusLabel;
         private PixelText bossName;
         private PixelText bossHack;
         private PixelText kamSet;
@@ -53,40 +58,68 @@ namespace ErlikMasasi.Game
         private GameObject overlay;
         private PixelText overlayTitle;
         private PixelText overlayText;
+        private PixelText overlayButtonLabel;
 
         public DiceMatch Match => match;
         public bool Busy => busy;
 
         private bool PlayerCanAct => !busy && match != null && match.Winner == null && match.Current == Side.Kam;
 
-        private void Awake()
+        public bool Visible
         {
-            Sfx.Init(gameObject);
-            if (FindAnyObjectByType<AudioListener>() == null) gameObject.AddComponent<AudioListener>();
+            get => panel != null && panel.gameObject.activeSelf;
+            set { if (panel != null) panel.gameObject.SetActive(value); }
+        }
+
+        /// <summary>Masayı verilen sahneye kurar. RunController çağırır; tek başına açılırsa Start kendisi kurar.</summary>
+        public void Attach(PixelStage targetStage)
+        {
+            stage = targetStage;
             BuildUi();
         }
 
-        private void Start() => NewMatch();
+        private void Start()
+        {
+            if (stage != null) return;
 
+            // Tek başına masa (hata ayıklama): inspector'daki kat beyine karşı.
+            Sfx.Init(gameObject);
+            if (FindAnyObjectByType<AudioListener>() == null) gameObject.AddComponent<AudioListener>();
+            Attach(PixelStage.Create(transform));
+            NewMatch();
+        }
+
+        /// <summary>Tek başına mod: inspector'daki katın kat beyiyle yeni masa.</summary>
         public void NewMatch()
+        {
+            RunState practice = RunState.Start(seed != 0 ? seed : Environment.TickCount, null);
+            if (floor > 1) practice.EnterFloor(floor);
+            Play(Encounters.Table(practice, ErlikMasasi.Map.MapNodeType.KatBeyi), ZarKatalogu.Plain(), null, "");
+        }
+
+        /// <summary>Bir masaya oturur. Maç bitince Kam "Devam"a basınca onFinished(kazandı mı) çağrılır.</summary>
+        public void Play(TableSetup table, DieDef[] kamDice, Action<bool> finished, string status)
         {
             StopAllCoroutines();
             busy = false;
             selection.Clear();
+            Visible = true;
+            setup = table;
+            onFinished = finished;
 
             int matchSeed = seed != 0 ? seed : Environment.TickCount;
-            boss = SampleContent.Bosses[floor - 1];
-            int target = KatBeyiHileleri.TargetForFloor(Mathf.Min(floor, 9), boss: true);
-            match = DiceMatch.Create(matchSeed, target, new[] { KatBeyiHileleri.ForFloor(floor) },
-                rakipSet: ZarKatalogu.Set(boss.DiceIds.ToArray()));
+            match = DiceMatch.Create(matchSeed, table.Target, table.Modifiers, kamSet: kamDice, rakipSet: table.OpponentDice);
             bot = new ZarBot();
 
-            floorLabel.Text = floor <= 9 ? $"KAT {floor}/9 - {Upper(boss.Theme)}" : "ERLİK'İN SARAYI";
-            bossName.Text = Upper(boss.Name);
-            bossHack.Text = boss.Hack ?? "";
-            SetPortrait(bossPortrait, PortraitIds[floor - 1]);
+            string where = table.Kind == TableKind.Erlik ? "ERLİK'İN SARAYI" : $"KAT {table.Floor}/9 - {Upper(table.Theme)}";
+            floorLabel.Text = where;
+            statusLabel.Text = status ?? "";
+            bossName.Text = Upper(table.Opponent);
+            bossHack.Text = table.Hack ?? "";
+            Portraits.Apply(bossPortrait, table.PortraitId);
             kamSet.Text = "Zar setin: " + DescribeSet(match.Set(Side.Kam));
             overlay.SetActive(false);
+            overlayButtonLabel.Text = finished != null ? "DEVAM" : "YENİ MASA";
 
             foreach (PixelDie die in dice) die.Hide();
             SetMessage("Sıra sende. Zar at!", Theme.Ink);
@@ -98,11 +131,11 @@ namespace ErlikMasasi.Game
         private void Update()
         {
             Keyboard keyboard = Keyboard.current;
-            if (keyboard == null || match == null) return;
+            if (keyboard == null || match == null || !Visible) return;
 
             if (match.Winner != null)
             {
-                if (keyboard.rKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame) NewMatch();
+                if (overlay.activeSelf && (keyboard.rKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame)) OnOverlayContinue();
                 return;
             }
 
@@ -217,7 +250,7 @@ namespace ErlikMasasi.Game
             busy = true;
             foreach (PixelDie die in dice) die.Hide();
             Sfx.Play(Sfx.Drum, 0.9f);
-            SetMessage($"{boss.Name} zarlarını sallıyor…", Theme.Muted);
+            SetMessage($"{setup.Opponent} zarlarını sallıyor...", Theme.Muted);
             RefreshAll();
             yield return new WaitForSeconds(0.55f);
 
@@ -236,7 +269,7 @@ namespace ErlikMasasi.Game
                     if (hot || match.DiceLeft == DiceMatch.DiceCount && keep.Length > 0 && match.CurrentRoll.Length > 0)
                     {
                         Sfx.Play(Sfx.Hot, 0.8f);
-                        SetMessage($"{boss.Name} sıcak zar yakaladı!", Theme.Gold);
+                        SetMessage($"{setup.Opponent} sıcak zar yakaladı!", Theme.Gold);
                     }
                     ShowRemainingDice();
                     RefreshAll();
@@ -250,7 +283,7 @@ namespace ErlikMasasi.Game
                     match.Bank();
                     Sfx.Play(Sfx.Coin);
                     foreach (PixelDie die in dice) die.Hide();
-                    SetMessage($"{boss.Name} {points} puanı bastı.", Theme.Gold);
+                    SetMessage($"{setup.Opponent} {points} puanı bastı.", Theme.Gold);
                     RefreshAll();
                     yield return new WaitForSeconds(1.1f);
                     break;
@@ -267,19 +300,19 @@ namespace ErlikMasasi.Game
                     if (record != null && record.Outcome == TurnOutcome.BustSaved)
                     {
                         Sfx.Play(Sfx.Magic);
-                        SetMessage($"{boss.Name} battı ama zırhı {atRisk} puanı korudu!", Theme.Gold);
+                        SetMessage($"{setup.Opponent} battı ama zırhı {atRisk} puanı korudu!", Theme.Gold);
                     }
                     else
                     {
                         Sfx.Play(Sfx.Bust, 0.8f);
-                        SetMessage(atRisk > 0 ? $"{boss.Name} battı! {atRisk} puan gitti." : $"{boss.Name} battı!", Theme.Teal);
+                        SetMessage(atRisk > 0 ? $"{setup.Opponent} battı! {atRisk} puan gitti." : $"{setup.Opponent} battı!", Theme.Teal);
                     }
                     RefreshAll();
                     yield return new WaitForSeconds(1.4f);
                     break;
                 }
 
-                SetMessage($"{boss.Name} düşünüyor…", Theme.Muted);
+                SetMessage($"{setup.Opponent} düşünüyor...", Theme.Muted);
                 RefreshAll();
                 yield return new WaitForSeconds(0.25f);
             }
@@ -340,7 +373,7 @@ namespace ErlikMasasi.Game
 
         private IEnumerator Shake()
         {
-            RectTransform root = stage.Root;
+            RectTransform root = panel;
             int[] offsets = { 3, -3, 2, -2, 1, -1, 0 };
             foreach (int dx in offsets)
             {
@@ -378,7 +411,7 @@ namespace ErlikMasasi.Game
             foreach (PixelDie die in dice) die.SetInteractable(playerKeeping);
 
             int preview = playerKeeping ? SelectionScore() : FarkleScoring.Invalid;
-            string who = match.Current == Side.Kam ? "Tur puanın" : $"{boss.Name}";
+            string who = match.Current == Side.Kam ? "Tur puanın" : $"{setup.Opponent}";
             string kept = match.KeptThisTurn.Count > 0 ? "\nAyrılan: " + string.Join(" ", match.KeptThisTurn.Select(v => v == 0 ? "J" : v.ToString())) : "";
             string pick = !playerKeeping || selection.Count == 0 ? "" : preview > 0 ? $"   +{preview}" : "   (puan yok)";
             turnInfo.Text = $"{who}: {match.TurnPoints}{pick}{kept}";
@@ -409,11 +442,13 @@ namespace ErlikMasasi.Game
             bool won = match.Winner == Side.Kam;
             Sfx.Play(won ? Sfx.Win : Sfx.Lose);
             overlay.SetActive(true);
-            overlayTitle.Text = won ? $"{boss.Name} yenildi!" : $"{boss.Name} kazandı";
+            overlayTitle.Text = won ? $"{setup.Opponent} yenildi!" : $"{setup.Opponent} kazandı";
             overlayTitle.color = won ? Theme.Teal : Theme.Accent;
-            overlayText.Text = won
-                ? $"{match.Score(Side.Kam)} - {match.Score(Side.Rakip)}\nKıl köprüden bir kat aşağı inebilirsin."
-                : $"{match.Score(Side.Kam)} - {match.Score(Side.Rakip)}\nErlik bir canını aldı.";
+            string after = !won ? "Erlik bir canını aldı."
+                : setup.Kind == TableKind.KatBeyi ? "Kıl köprüden bir kat aşağı inebilirsin."
+                : setup.Kind == TableKind.Erlik ? "Erlik Han zarlarını masaya bıraktı."
+                : $"+{setup.RewardKut} Kut";
+            overlayText.Text = $"{match.Score(Side.Kam)} - {match.Score(Side.Rakip)}\n{after}";
             foreach (PixelDie die in dice) die.Hide();
             RefreshAll();
             message.Text = "";
@@ -428,20 +463,27 @@ namespace ErlikMasasi.Game
         private static string DescribeSet(IReadOnlyList<DieDef> set) =>
             string.Join(", ", set.GroupBy(d => d.Name).Select(g => g.Count() + " " + g.Key));
 
-        private static void SetPortrait(UnityEngine.UI.Image target, string id)
+        private void OnOverlayContinue()
         {
-            Texture2D tex = Resources.Load<Texture2D>("Art/portre_" + id);
-            bool found = tex != null;
-            target.sprite = PixelArt.Whole(found ? "portre_" + id : "portre_karas");
-            target.color = found ? Color.white : new Color(0.12f, 0.1f, 0.1f);
+            if (match == null || match.Winner == null) return;
+            if (onFinished == null)
+            {
+                NewMatch();
+                return;
+            }
+
+            Action<bool> callback = onFinished;
+            onFinished = null;
+            overlay.SetActive(false);
+            callback(match.Winner == Side.Kam);
         }
 
         // ---------------------------------------------------------------- Kurulum
 
         private void BuildUi()
         {
-            stage = PixelStage.Create(transform);
-            Transform root = stage.Root;
+            panel = PixelUi.Node(stage.Root, "MasaView", 0, 0, PixelStage.ViewW, PixelStage.ViewH);
+            Transform root = panel;
 
             PixelUi.Image(root, "Background", PixelArt.Whole("bg_erlik_salonu"), 0, 0, PixelStage.ViewW, PixelStage.ViewH);
 
@@ -455,12 +497,13 @@ namespace ErlikMasasi.Game
 
             floorLabel = PixelUi.Label(root, "FloorLabel", "", 260, 6, 216, 13, Theme.Gold, Align.Right);
             PixelUi.Label(root, "Hint", "1-6: seç   Boşluk: at   Enter: bas", 260, 18, 216, 13, Theme.Muted, Align.Right);
+            statusLabel = PixelUi.Label(root, "Status", "", 260, 30, 216, 13, Theme.Ink, Align.Right);
 
             // Kam (sol alt)
             PixelUi.Panel(root, "KamPanel", 4, 182, 204, 84);
             PixelUi.Image(root, "KamFrame", PixelArt.Pixel, 8, 186, 66, 66, Theme.TealDeep);
             UnityEngine.UI.Image kamPortrait = PixelUi.Image(root, "KamPortrait", null, 9, 187, 64, 64);
-            SetPortrait(kamPortrait, "kam");
+            Portraits.Apply(kamPortrait, "kam");
             PixelUi.Label(root, "KamName", "KAM", 78, 186, 128, 26, Theme.Teal, Align.Left, 2);
             kamSet = PixelUi.Label(root, "KamSet", "", 78, 212, 126, 26, Theme.Muted);
             kamBar = PixelUi.Bar(root, "KamScore", 78, 248, 126, Theme.Teal);
@@ -486,7 +529,7 @@ namespace ErlikMasasi.Game
             overlay.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
             overlayTitle = PixelUi.Label(overlay.transform, "Title", "", 0, 80, PixelStage.ViewW, 40, Theme.Teal, Align.Center, 3);
             overlayText = PixelUi.Label(overlay.transform, "Text", "", 60, 126, 360, 30, Theme.Ink, Align.Center);
-            PixelUi.Button(overlay.transform, "AgainButton", "YENİ MASA", 180, 172, 120, 24, Theme.Ink, Theme.Night, NewMatch, out _);
+            PixelUi.Button(overlay.transform, "ContinueButton", "YENİ MASA", 180, 172, 120, 24, Theme.Ink, Theme.Night, OnOverlayContinue, out overlayButtonLabel);
             overlay.SetActive(false);
         }
     }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ErlikMasasi.Map;
 using ErlikMasasi.Story;
+using ErlikMasasi.Zar;
 
 namespace ErlikMasasi.Run
 {
@@ -87,6 +88,64 @@ namespace ErlikMasasi.Run
 
         public void AddLife(int delta) => Life = Math.Max(0, Life + delta);
         public void AddKut(int delta) => Kut = Math.Max(0, Kut + delta);
+
+        /// <summary>Ocakta dinlenme: bir can yenilenir, başlangıç canını aşmaz.</summary>
+        public bool Rest()
+        {
+            if (Life >= StartingLife) return false;
+            Life++;
+            return true;
+        }
+
+        // ---------------------------------------------------------------- Zar seti
+
+        private readonly List<string> dice = Enumerable.Repeat(ZarKatalogu.Kemik.Id, DiceMatch.DiceCount).ToList();
+
+        /// <summary>Kam'ın 6 zarlık seti (katalog kimlikleri). Run 6 Kemik Zar ile başlar.</summary>
+        public IReadOnlyList<string> Dice => dice;
+
+        public DieDef[] DiceSet() => ZarKatalogu.Set(dice.ToArray());
+
+        /// <summary>Setteki bir zarı değiştirir; set kurallarını bozacaksa reddeder.</summary>
+        public bool ReplaceDie(int index, string dieId)
+        {
+            if (index < 0 || index >= dice.Count) return false;
+            var trial = new List<string>(dice) { [index] = dieId };
+            if (!ZarKatalogu.IsValidSet(ZarKatalogu.Set(trial.ToArray()))) return false;
+            dice[index] = dieId;
+            return true;
+        }
+
+        // ---------------------------------------------------------------- Masalar
+
+        /// <summary>Run bitti mi: Erlik yenildi.</summary>
+        public bool Won { get; private set; }
+
+        /// <summary>
+        /// Bir masanın sonucunu run'a işler. Kazanınca Kut, kat beyi yenildiyse bir kat aşağı (saraydaysa run kazanılır).
+        /// Kaybedince bir can gider; kat beyine kaybeden aynı masaya yeniden oturur.
+        /// </summary>
+        public TableResult ResolveTable(TableSetup table, bool won)
+        {
+            if (!won)
+            {
+                AddLife(-1);
+                return IsDead ? TableResult.Died : TableResult.LostLife;
+            }
+
+            AddKut(table.RewardKut);
+            if (table.Kind == TableKind.Erlik)
+            {
+                Won = true;
+                return TableResult.RunWon;
+            }
+            if (table.Kind == TableKind.KatBeyi)
+            {
+                DescendAfterBoss();
+                return TableResult.Descended;
+            }
+            return TableResult.Won;
+        }
 
         public bool TryAddJoker(string jokerId)
         {

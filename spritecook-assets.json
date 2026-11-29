@@ -4,6 +4,8 @@
   "assets": [
     { "asset_id": "b34a6513-d727-4f8a-8fc7-268c9b237fd0", "sha12": "97c06a5a297a", "label": "bg_erlik_salonu", "file": "Assets/Resources/Art/bg_erlik_salonu.png" },
     { "asset_id": "251d1784-8b7f-415c-9e54-9195891dca3c", "sha12": "789d2248451a", "label": "portre_karas", "file": "Assets/Resources/Art/portre_karas.png" },
-    { "asset_id": "d1aed0e5-f26c-4e28-8989-fda891200b5c", "sha12": "6563b0b4569f", "label": "portre_kam", "file": "Assets/Resources/Art/portre_kam.png" }
+    { "asset_id": "d1aed0e5-f26c-4e28-8989-fda891200b5c", "sha12": "6563b0b4569f", "label": "portre_kam", "file": "Assets/Resources/Art/portre_kam.png" },
+    { "asset_id": "1aac8448-ac22-4ca6-ab1b-f47fbe9eb469", "sha12": "d59a42ddcda0", "label": "portre_erlik", "file": "Assets/Resources/Art/portre_erlik.png" },
+    { "asset_id": "6b450df3-18ed-4140-bb10-fd49a0f69ca0", "sha12": "a327338f4941", "label": "portre_kormos", "file": "Assets/Resources/Art/portre_kormos.png" }
   ]
 }
