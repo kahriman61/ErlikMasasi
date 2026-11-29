@@ -116,6 +116,19 @@ namespace ErlikMasasi.Run
             return true;
         }
 
+        /// <summary>Olay armağanı (ya da laneti): zar setindeki en ucuz zarın yerine geçer.</summary>
+        public bool GiveDie(string dieId)
+        {
+            DieDef[] set = DiceSet();
+            foreach (int i in Enumerable.Range(0, set.Length).OrderBy(i => set[i].Price).ThenBy(i => i))
+            {
+                if (ReplaceDie(i, dieId)) return true;
+            }
+            return false;
+        }
+
+        public bool Heal() => Rest();
+
         // ---------------------------------------------------------------- Masalar
 
         /// <summary>Run bitti mi: Erlik yenildi.</summary>

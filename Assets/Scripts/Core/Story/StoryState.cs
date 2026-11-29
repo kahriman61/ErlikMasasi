@@ -103,6 +103,8 @@ namespace ErlikMasasi.Story
         void AddLife(int delta);
         void AddKut(int delta);
         bool TryAddJoker(string jokerId);
+        bool GiveDie(string dieId);
+        bool Heal();
     }
 
     /// <summary>Şartların okuduğu, etkilerin yazdığı her şey.</summary>

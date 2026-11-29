@@ -38,6 +38,7 @@ namespace ErlikMasasi.Game.Run
 
         private void Awake()
         {
+            SaveFile.Load(meta);
             Sfx.Init(gameObject);
             if (FindAnyObjectByType<AudioListener>() == null) gameObject.AddComponent<AudioListener>();
 
@@ -48,7 +49,7 @@ namespace ErlikMasasi.Game.Run
             modal = new ModalView(stage.Root);
         }
 
-        private void Start() => NewRun(first: true);
+        private void Start() => NewRun(first: meta.Deaths == 0);
 
         private void Update()
         {
@@ -292,12 +293,13 @@ namespace ErlikMasasi.Game.Run
                 DialogueChoice choice = view.Choice;
                 options.Add(new ModalView.Option(choice.Text, () => AfterChoice(dialogue, choice.Id, then), view.Available, view.LockHint));
             }
-            modal.Show(dialogue.Speaker, null, dialogue.Text, options, PortraitFor(dialogue.Id), dialogue.Id == "kayip_ruh" ? Theme.TealDeep : Theme.Blood);
+            modal.Show(null, dialogue.Speaker ?? TitleFor(dialogue.Id), dialogue.Text, options, PortraitFor(dialogue.Id), dialogue.Id == "kayip_ruh" ? Theme.TealDeep : Theme.Blood);
         }
 
         private void AfterChoice(Dialogue dialogue, string choiceId, Action then)
         {
             string next = DialogueRunner.Choose(dialogue, choiceId, run.Context);
+            SaveFile.Save(meta);
             if (run.IsDead)
             {
                 Die();
@@ -309,6 +311,16 @@ namespace ErlikMasasi.Game.Run
             else then();
         }
 
+        private static string TitleFor(string dialogueId)
+        {
+            switch (dialogueId)
+            {
+                case "kirik_kopru": return "Kırık Köprü";
+                case "ruhun_izi": return "Bir Tamga";
+                default: return "Bilinmez";
+            }
+        }
+
         private static string PortraitFor(string dialogueId)
         {
             switch (dialogueId)
@@ -317,6 +329,8 @@ namespace ErlikMasasi.Game.Run
                 case "erlik_kizi": return "erlik_kizi";
                 case "kerey_han": return "kerey";
                 case "erlik_final": return "erlik";
+                case "zar_hirsizi": return "kormos";
+                case "golge_pazari": return "kara_kam";
                 default: return null;
             }
         }
@@ -388,6 +402,7 @@ namespace ErlikMasasi.Game.Run
         private void ShowEnding()
         {
             Ending ending = EndingSelector.Select(SampleContent.Endings, run.Context);
+            SaveFile.Save(meta);
             masa.Visible = false;
             map.Visible = false;
             Sfx.Play(Sfx.Win);
@@ -402,7 +417,7 @@ namespace ErlikMasasi.Game.Run
             map.Visible = false;
             RunState dead = run;
             modal.Show("Erlik Han", "Ruhun Erlik'in", $"Son canını da masada bıraktın. {dead.Floor}. katta, {dead.Kut} Kut ile.\nErlik ruhunu geri aldı.",
-                new[] { new ModalView.Option("Köprünün başında uyan", () => { dead.Meta.RecordDeath(); NewRun(); }, color: Theme.Accent) }, "erlik");
+                new[] { new ModalView.Option("Köprünün başında uyan", () => { dead.Meta.RecordDeath(); SaveFile.Save(dead.Meta); NewRun(); }, color: Theme.Accent) }, "erlik");
         }
     }
 }

@@ -18,6 +18,33 @@ namespace ErlikMasasi.Story
         public static Condition AffinityAtLeast(string character, int value) => new AffinityCondition(character, value);
         public static Condition DeathsAtLeast(int value) => new DeathsCondition(value);
         public static Condition All(params Condition[] conditions) => new AllCondition(conditions);
+        public static Condition KutAtLeast(int value) => new KutCondition(value);
+
+        /// <summary>Aynı şart, arayüzde gösterilecek ipucu değiştirilmiş.</summary>
+        public static Condition Hinted(Condition inner, string hint) => new HintedCondition(inner, hint);
+    }
+
+    public sealed class KutCondition : Condition
+    {
+        private readonly int value;
+        public KutCondition(int value) => this.value = value;
+        public override bool Evaluate(StoryContext context) => context.Run != null && context.Run.Kut >= value;
+        public override string Hint => $"{value} Kut gerek";
+    }
+
+    public sealed class HintedCondition : Condition
+    {
+        private readonly Condition inner;
+        private readonly string hint;
+
+        public HintedCondition(Condition inner, string hint)
+        {
+            this.inner = inner;
+            this.hint = hint;
+        }
+
+        public override bool Evaluate(StoryContext context) => inner.Evaluate(context);
+        public override string Hint => hint;
     }
 
     public sealed class KarmaCondition : Condition
@@ -34,8 +61,8 @@ namespace ErlikMasasi.Story
         public override bool Evaluate(StoryContext context) => atLeast ? context.Story.Karma >= value : context.Story.Karma <= value;
 
         public override string Hint => atLeast
-            ? (value > 0 ? $"Ak ≥ {value}" : $"karma ≥ {value}")
-            : (value <= 0 ? $"Kara ≤ {value}" : $"karma ≤ {value}");
+            ? (value > 0 ? $"Ak en az {value}" : $"karma en az {value}")
+            : (value <= 0 ? $"Kara, karma en çok {value}" : $"karma en çok {value}");
     }
 
     public sealed class FlagCondition : Condition
@@ -50,7 +77,7 @@ namespace ErlikMasasi.Story
         }
 
         public override bool Evaluate(StoryContext context) => context.Story.HasFlag(flag) == required;
-        public override string Hint => required ? flag : $"{flag} olmamalı";
+        public override string Hint => required ? "bir şey eksik" : "artık olmaz";
     }
 
     public sealed class AffinityCondition : Condition
@@ -65,7 +92,7 @@ namespace ErlikMasasi.Story
         }
 
         public override bool Evaluate(StoryContext context) => context.Story.Affinity(character) >= value;
-        public override string Hint => $"{character} yakınlığı ≥ {value}";
+        public override string Hint => $"{character} yakınlığı en az {value}";
     }
 
     public sealed class DeathsCondition : Condition
@@ -101,6 +128,12 @@ namespace ErlikMasasi.Story
         public static Effect Life(int delta) => new LifeEffect(delta);
         public static Effect Joker(string jokerId) => new JokerEffect(jokerId);
         public static Effect MetaFlag(string flag) => new MetaFlagEffect(flag);
+
+        /// <summary>Kam'ın setindeki en ucuz zarın yerine bu zar geçer (lanetli Kormos zarı da olabilir).</summary>
+        public static Effect Die(string dieId) => new DieEffect(dieId);
+
+        /// <summary>Bir can yenilenir (başlangıç canını aşmaz).</summary>
+        public static Effect Heal() => new HealEffect();
     }
 
     public sealed class KarmaEffect : Effect
@@ -108,7 +141,7 @@ namespace ErlikMasasi.Story
         public KarmaEffect(int delta) => Delta = delta;
         public int Delta { get; }
         public override void Apply(StoryContext context) => context.Story.AddKarma(Delta);
-        public override string Describe() => $"karma {(Delta >= 0 ? "+" : "−")}{System.Math.Abs(Delta)}";
+        public override string Describe() => $"karma {(Delta >= 0 ? "+" : "-")}{System.Math.Abs(Delta)}";
     }
 
     public sealed class FlagEffect : Effect
@@ -131,7 +164,7 @@ namespace ErlikMasasi.Story
         }
 
         public override void Apply(StoryContext context) => context.Story.AddAffinity(character, delta);
-        public override string Describe() => $"{character} {(delta >= 0 ? "+" : "−")}{System.Math.Abs(delta)}";
+        public override string Describe() => $"{character} {(delta >= 0 ? "+" : "-")}{System.Math.Abs(delta)}";
     }
 
     public sealed class KutEffect : Effect
@@ -139,7 +172,7 @@ namespace ErlikMasasi.Story
         private readonly int delta;
         public KutEffect(int delta) => this.delta = delta;
         public override void Apply(StoryContext context) => context.Run?.AddKut(delta);
-        public override string Describe() => $"Kut {(delta >= 0 ? "+" : "−")}{System.Math.Abs(delta)}";
+        public override string Describe() => $"Kut {(delta >= 0 ? "+" : "-")}{System.Math.Abs(delta)}";
     }
 
     public sealed class LifeEffect : Effect
@@ -147,7 +180,7 @@ namespace ErlikMasasi.Story
         private readonly int delta;
         public LifeEffect(int delta) => this.delta = delta;
         public override void Apply(StoryContext context) => context.Run?.AddLife(delta);
-        public override string Describe() => $"can {(delta >= 0 ? "+" : "−")}{System.Math.Abs(delta)}";
+        public override string Describe() => $"can {(delta >= 0 ? "+" : "-")}{System.Math.Abs(delta)}";
     }
 
     public sealed class JokerEffect : Effect
@@ -164,6 +197,20 @@ namespace ErlikMasasi.Story
         public MetaFlagEffect(string flag) => this.flag = flag;
         public override void Apply(StoryContext context) => context.Meta.SetPermanentFlag(flag);
         public override string Describe() => $"kalıcı: {flag}";
+    }
+
+    public sealed class DieEffect : Effect
+    {
+        private readonly string dieId;
+        public DieEffect(string dieId) => this.dieId = dieId;
+        public override void Apply(StoryContext context) => context.Run?.GiveDie(dieId);
+        public override string Describe() => $"zar {dieId}";
+    }
+
+    public sealed class HealEffect : Effect
+    {
+        public override void Apply(StoryContext context) => context.Run?.Heal();
+        public override string Describe() => "can yenilenir";
     }
 
     public static class EffectExtensions

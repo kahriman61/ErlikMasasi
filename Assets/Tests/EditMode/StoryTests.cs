@@ -48,7 +48,7 @@ namespace ErlikMasasi.Tests
             var views = DialogueRunner.VisibleChoices(KayipRuh, run.Context);
             ChoiceView davul = views.Single(v => v.Choice.Id == "davul");
             Assert.IsFalse(davul.Available);
-            Assert.AreEqual("Ak ≥ 20", davul.LockHint);
+            Assert.AreEqual("Ak en az 20", davul.LockHint);
             Assert.Throws<System.InvalidOperationException>(() => Choose(run, KayipRuh, "davul"));
         }
 
@@ -152,8 +152,11 @@ namespace ErlikMasasi.Tests
         {
             RunState run = NewRun();
             var rng = new Common.GameRandom(1);
-            Assert.IsNotNull(EventPicker.Pick(Events, run.Context, rng));
-            Assert.IsNull(EventPicker.Pick(Events, run.Context, rng));
+            var seen = new System.Collections.Generic.HashSet<string>();
+            StoryEvent picked;
+            while ((picked = EventPicker.Pick(Events, run.Context, rng)) != null)
+                Assert.IsTrue(seen.Add(picked.Id), $"{picked.Id} iki kez çıktı");
+            Assert.Greater(seen.Count, 0);
         }
 
         [Test]

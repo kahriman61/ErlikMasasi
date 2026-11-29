@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using ErlikMasasi.Story;
 using static ErlikMasasi.Story.Condition;
@@ -156,11 +157,11 @@ namespace ErlikMasasi.Content
                 0),
         };
 
-        /// <summary>Bilinmez düğümü olay havuzu (şimdilik tek olay; brif en az 10 istiyor).</summary>
+        /// <summary>Bilinmez düğümü olay havuzu: Kayıp Ruh + <see cref="Olaylar"/> (11 olay).</summary>
         public static readonly IReadOnlyList<StoryEvent> Events = new[]
         {
             new StoryEvent("kayip_ruh", KayipRuh, weight: 10),
-        };
+        }.Concat(Olaylar.Events).ToList();
 
         public static Dialogue DialogueById(string id)
         {
@@ -170,7 +171,7 @@ namespace ErlikMasasi.Content
                 case "erlik_kizi": return ErlikKizi;
                 case "kerey_han": return KereyHan;
                 case "erlik_final": return ErlikFinal;
-                default: return null;
+                default: return Olaylar.ById(id);
             }
         }
     }
