@@ -154,6 +154,8 @@ namespace ErlikMasasi.Run
             }
             if (table.Kind == TableKind.KatBeyi)
             {
+                // Kıl köprüden inerken nefeslenir: bir can yenilenir.
+                Rest();
                 DescendAfterBoss();
                 return TableResult.Descended;
             }

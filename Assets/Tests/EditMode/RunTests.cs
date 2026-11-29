@@ -113,9 +113,21 @@ namespace ErlikMasasi.Tests
         }
 
         [Test]
+        public void Simulator_PlaysWholeRunsWithoutErrors()
+        {
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                RunSimulator.RunResult result = RunSimulator.Play(seed);
+                Assert.That(result.LastFloor, Is.InRange(1, RunState.PalaceFloor + 1));
+            }
+            TestContext.WriteLine(RunSimulator.Report(40));
+        }
+
+        [Test]
         public void KormosDice_GetStrongerDeeper()
         {
-            Assert.AreEqual(1, Encounters.KormosDice(1).Count(d => d.Id == "kormos"));
+            Assert.AreEqual(4, Encounters.KormosDice(1).Count(d => d.Id == "kormos"));
+            Assert.AreEqual(0, Encounters.KormosDice(9).Count(d => d.Id == "kormos"));
             Assert.AreEqual(0, Encounters.KormosDice(1).Count(d => d.Id == "fisilti"));
             Assert.AreEqual(4, Encounters.KormosDice(9).Count(d => d.Id == "fisilti"));
             Assert.That(Enumerable.Range(1, 9).All(f => ZarKatalogu.IsValidSet(Encounters.KormosDice(f))));

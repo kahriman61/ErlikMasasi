@@ -22,7 +22,7 @@ namespace ErlikMasasi.Zar
     /// <summary>Kat 2 · Kaba kuvvet: masaya önden başlar.</summary>
     public sealed class MatirHile : MatchModifier
     {
-        public const int HeadStart = 500;
+        public const int HeadStart = 300;
         public override string Id => "matir";
         public override void OnMatchStart(DiceMatch match) => match.AddScore(Side.Rakip, HeadStart);
     }
@@ -95,16 +95,18 @@ namespace ErlikMasasi.Zar
         public override int SealedJokerSlots => 1;
     }
 
-    /// <summary>Kat 7 · Demir: ilk batışında demir zırhı tur puanını korur, puan kasaya yazılır.</summary>
+    /// <summary>Kat 7 · Demir: ilk iki batışında demir zırhı tur puanını korur, puan kasaya yazılır.</summary>
     public sealed class TemirHile : MatchModifier
     {
+        public const int ArmorCharges = 2;
         public override string Id => "temir";
-        public bool ArmorIntact { get; private set; } = true;
+        public int ArmorLeft { get; private set; } = ArmorCharges;
+        public bool ArmorIntact => ArmorLeft > 0;
 
         public override bool SavesFromBust(Side mover, int turnPoints)
         {
-            if (mover != Side.Rakip || !ArmorIntact || turnPoints <= 0) return false;
-            ArmorIntact = false;
+            if (mover != Side.Rakip || ArmorLeft <= 0 || turnPoints <= 0) return false;
+            ArmorLeft--;
             return true;
         }
     }

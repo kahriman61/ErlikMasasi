@@ -247,15 +247,22 @@ namespace ErlikMasasi.Tests
         }
 
         [Test]
-        public void Temir_ArmorSavesFirstBustOnly()
+        public void Temir_ArmorSavesFirstTwoBustsOnly()
         {
             var temir = new TemirHile();
             DiceMatch match = DiceMatch.Create(1, 9000, new[] { temir }, first: Side.Rakip);
-            match.Roll(1, 2, 3, 4, 6, 6);
-            match.Keep(0);
-            match.Roll(2, 3, 4, 6, 6);
-            Assert.AreEqual(100, match.Score(Side.Rakip));
-            Assert.AreEqual(TurnOutcome.BustSaved, match.History.Last().Outcome);
+            for (int bust = 1; bust <= TemirHile.ArmorCharges + 1; bust++)
+            {
+                match.Roll(1, 2, 3, 4, 6, 6);
+                match.Keep(0);
+                match.Roll(2, 3, 4, 6, 6);
+                bool saved = bust <= TemirHile.ArmorCharges;
+                Assert.AreEqual(saved ? TurnOutcome.BustSaved : TurnOutcome.Busted, match.History.Last().Outcome, $"batış {bust}");
+                Assert.AreEqual(100 * System.Math.Min(bust, TemirHile.ArmorCharges), match.Score(Side.Rakip));
+
+                // Kam turunu hemen bitir.
+                match.Roll(2, 2, 3, 3, 4, 6);
+            }
             Assert.IsFalse(temir.ArmorIntact);
         }
 

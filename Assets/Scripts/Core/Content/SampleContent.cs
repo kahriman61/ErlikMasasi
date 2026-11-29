@@ -60,13 +60,13 @@ namespace ErlikMasasi.Content
         {
             // Masadaki oyun: bas-kalk (Farkle tarzı). Hileler Zar/KatBeyiHileleri.cs'de.
             new BossInfo(1, "Karaş Han", "Karanlık", "Her atışta zarlarından biri karanlıkta kalır, değerini göremezsin.", "Öğretici boss.", "kemik", "kemik", "kemik", "kemik", "kemik", "kormos"),
-            new BossInfo(2, "Matır Han", "Kaba kuvvet", "Masaya 500 puan önde başlar.", "Basit ama hissedilir dezavantaj.", "kemik", "kemik", "kemik", "kemik", "fisilti", "fisilti"),
+            new BossInfo(2, "Matır Han", "Kaba kuvvet", "Masaya 300 puan önde başlar.", "Basit ama hissedilir dezavantaj.", "kemik", "kemik", "kemik", "kemik", "kemik", "fisilti"),
             new BossInfo(3, "Şıngay Han", "Yankı", "Turunun ilk atışında, senin son turda ayırdığın 1 ya da 5'i kendi zarına kopyalar.", "Seni değerli zarı ayırırken düşündürür.", "kemik", "kemik", "kemik", "fisilti", "fisilti", "cift_ruh"),
             new BossInfo(4, "Kömür Han", "Ateş", "Bastığın turda en çok kullandığın yüz, sonraki turunda yanar ve puan yazmaz.", "Hep aynı yüze yaslanmayı cezalandırır.", "kemik", "kemik", "fisilti", "fisilti", "kara", "uc_goz"),
             new BossInfo(5, "Badış Han", "Bataklık", "Turun ilk atışında zarlarından biri balçıkta: 5 zarla atarsın, ilk zarı ayırınca kurtulur.", "Erlik'in tükürdüğü bataklıklara gönderme.", "kemik", "kemik", "balcik", "balcik", "balcik", "fisilti"),
             new BossInfo(6, "Yabaş Han", "Hırsız", "Maç boyunca bir Joker slotunu mühürler.", "Joker bağımlı build'leri sınar.", "kemik", "fisilti", "fisilti", "kut", "balcik", "tek_tamga"),
-            new BossInfo(7, "Temir Han", "Demir", "İlk batışında demir zırhı tur puanını korur.", "Riskli oynayan rakibe karşı sabır ister.", "kemik", "demir", "demir", "uc_goz", "uc_goz", "kut"),
-            new BossInfo(8, "Uçar Han", "Kanat", "Elinde tek zar kalınca da sıcak zar sayılır, 6 zarla devam eder.", "Uzun turlar atar.", "fisilti", "fisilti", "kut", "kut", "tek_tamga", "ulgen"),
+            new BossInfo(7, "Temir Han", "Demir", "İlk iki batışında demir zırhı tur puanını korur.", "Riskli oynayan rakibe karşı sabır ister.", "kut", "demir", "demir", "uc_goz", "uc_goz", "ulgen"),
+            new BossInfo(8, "Uçar Han", "Kanat", "Elinde tek zar kalınca da sıcak zar sayılır, 6 zarla devam eder.", "Uzun turlar atar.", "fisilti", "fisilti", "kut", "kut", "tek_tamga", "kemik"),
             new BossInfo(9, "Kerey Han", "Babasının gölgesi", "Her atışta en kötü zarını yeniden atar; her tur bir kez, batacağı atışı baştan atar.", "Yenilince hikâye seçimi.", "kut", "kut", "ulgen", "ulgen", "kara", "iye"),
             new BossInfo(10, "Erlik Han", "İlk hilebaz", "Her atışta bir fazla zar atar, işe yaramazını ağzında saklar; saklı 1 ya da 5'i sonraki turuna geri koyar.", "Final. Saçı saklamayı kapatır.", "kut", "kut", "ulgen", "ulgen", "iye", "iye"),
         };

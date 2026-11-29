@@ -67,7 +67,7 @@ namespace ErlikMasasi.Run
                         Target = MasaTarget(floor),
                         OpponentDice = KormosDice(floor),
                         Modifiers = Array.Empty<MatchModifier>(),
-                        RewardKut = 12 + 3 * floor,
+                        RewardKut = 22 + 2 * floor,
                     };
                 case MapNodeType.ZorluMasa:
                     return new TableSetup
@@ -81,7 +81,7 @@ namespace ErlikMasasi.Run
                         Target = KatBeyiHileleri.TargetForFloor(floor, boss: false),
                         OpponentDice = ZarKatalogu.Set(SampleContent.Bosses[Math.Min(floor, 8)].DiceIds.ToArray()),
                         Modifiers = Array.Empty<MatchModifier>(),
-                        RewardKut = 30 + 5 * floor,
+                        RewardKut = 40 + 3 * floor,
                     };
                 case MapNodeType.KatBeyi:
                     return Boss(SampleContent.Bosses[floor - 1], floor, TableKind.KatBeyi, run.SaciGiven);
@@ -101,7 +101,7 @@ namespace ErlikMasasi.Run
             Target = KatBeyiHileleri.TargetForFloor(Math.Min(floor, RunState.LastFloor), boss: true),
             OpponentDice = ZarKatalogu.Set(boss.DiceIds.ToArray()),
             Modifiers = new[] { KatBeyiHileleri.ForFloor(floor, saci) },
-            RewardKut = 45 + 8 * floor,
+            RewardKut = 55 + 4 * floor,
         };
 
         public static readonly IReadOnlyList<string> PortraitIds = new[]
@@ -109,18 +109,22 @@ namespace ErlikMasasi.Run
             "karas", "matir", "singay", "komur", "badis", "yabas", "temir", "ucar", "kerey", "erlik",
         };
 
-        /// <summary>Sıradan masa kat beyininkinden bin puan kısa sürer.</summary>
-        public static int MasaTarget(int floor) => KatBeyiHileleri.TargetForFloor(floor, boss: false) - 500;
+        /// <summary>Sıradan masa kat beyininkinden bin puan kısa sürer (kısa maçta şans zayıf zarları fazla kayırır).</summary>
+        public static int MasaTarget(int floor) => KatBeyiHileleri.TargetForFloor(floor, boss: false);
 
         /// <summary>Kormosların zarları: alt katlara indikçe Fısıltı zarları karışır.</summary>
         public static DieDef[] KormosDice(int floor)
         {
             int fisilti = Math.Min(4, (floor - 1) / 2);
+            int kormos = KormosCount(floor);
             var ids = new List<string>();
             for (int i = 0; i < DiceMatch.DiceCount; i++)
-                ids.Add(i < fisilti ? "fisilti" : i == DiceMatch.DiceCount - 1 && floor <= 2 ? "kormos" : "kemik");
+                ids.Add(i < fisilti ? "fisilti" : i >= DiceMatch.DiceCount - kormos ? "kormos" : "kemik");
             return ZarKatalogu.Set(ids.ToArray());
         }
+
+        /// <summary>Üst katların Kormosları daha ürkek: 1-2. katta dört kırık Kormos zarı, her iki katta bir azalır.</summary>
+        public static int KormosCount(int floor) => Math.Max(0, 4 - (floor - 1) / 2);
 
         // ---------------------------------------------------------------- Sunak
 
