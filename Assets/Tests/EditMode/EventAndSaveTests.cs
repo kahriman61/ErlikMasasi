@@ -85,6 +85,22 @@ namespace ErlikMasasi.Tests
         }
 
         [Test]
+        public void EventJoker_WithFullSlots_WaitsForReplaceChoice()
+        {
+            RunState run = RunState.Start(6, new MetaState());
+            run.TryAddJoker("su_iyesi");
+            run.TryAddJoker("ay_tamgasi");
+            run.AddKut(100);
+
+            DialogueRunner.Choose(Olaylar.SonmusOcak, "besle", run.Context);
+            Assert.AreEqual("ocak_iyesi", run.TakePendingJoker());
+            Assert.IsNull(run.TakePendingJoker());
+
+            Effect.Joker("su_iyesi").Apply(run.Context);
+            Assert.IsNull(run.TakePendingJoker(), "sahip olunan Joker kuyruğa girmez");
+        }
+
+        [Test]
         public void Heal_NeverExceedsStartingLife()
         {
             RunState run = RunState.Start(4, new MetaState());

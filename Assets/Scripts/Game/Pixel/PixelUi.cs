@@ -70,7 +70,8 @@ namespace ErlikMasasi.Game.Pixel
             button.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None };
             if (onClick != null) button.onClick.AddListener(() => onClick());
 
-            label = Label(image.transform, "Label", text, 0, (h - 3 - PixelFont.CellH + 4) / 2, w, PixelFont.CellH, textColor, Align.Center, 1, shadow: false);
+            // En az 3 piksel aşağıda: büyük harflerin noktası (İ) koyu çerçeveye düşmesin.
+            label = Label(image.transform, "Label", text, 0, Mathf.Max(3, (h - 3 - PixelFont.CellH + 4) / 2), w, PixelFont.CellH, textColor, Align.Center, 1, shadow: false);
             return button;
         }
 

@@ -190,6 +190,17 @@ namespace ErlikMasasi.Run
             return true;
         }
 
+        private readonly Queue<string> pendingJokers = new Queue<string>();
+
+        /// <summary>Kam'da zaten olan Jokerler kuyruğa girmez.</summary>
+        public void QueueJoker(string jokerId)
+        {
+            if (!jokers.Contains(jokerId) && !pendingJokers.Contains(jokerId)) pendingJokers.Enqueue(jokerId);
+        }
+
+        /// <summary>Değiştirme sorulacak sıradaki Joker, yoksa null.</summary>
+        public string TakePendingJoker() => pendingJokers.Count > 0 ? pendingJokers.Dequeue() : null;
+
         public int JokerLevel(string jokerId) => jokerLevels.TryGetValue(jokerId, out int level) ? level : 0;
 
         /// <summary>Ocakta güçlendirme: seviye 1 → 2.</summary>

@@ -33,7 +33,7 @@ namespace ErlikMasasi.Game.Run
         private const int PanelY = 22;
         private const int PanelW = 380;
         private const int PanelH = 226;
-        private const int OptionH = 18;
+        private const int OptionH = 19;
 
         private readonly GameObject root;
         private readonly UnityEngine.UI.Image portraitFrame;

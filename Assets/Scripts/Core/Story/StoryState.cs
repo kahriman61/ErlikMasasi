@@ -104,6 +104,9 @@ namespace ErlikMasasi.Story
         void AddKut(int delta);
         bool TryAddJoker(string jokerId);
         bool GiveDie(string dieId);
+
+        /// <summary>Slot dolu olduğu için eklenemeyen Joker: Kam'a değiştirme sorulana kadar bekler.</summary>
+        void QueueJoker(string jokerId);
         bool Heal();
     }
 

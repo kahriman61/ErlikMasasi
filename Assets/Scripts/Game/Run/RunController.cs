@@ -307,8 +307,27 @@ namespace ErlikMasasi.Game.Run
             }
 
             Dialogue nextDialogue = next != null ? SampleContent.DialogueById(next) : null;
-            if (nextDialogue != null) ShowDialogue(nextDialogue, then);
-            else then();
+            Action continueStory = () =>
+            {
+                if (nextDialogue != null) ShowDialogue(nextDialogue, then);
+                else then();
+            };
+            OfferPendingJokers(continueStory);
+        }
+
+        /// <summary>Seçimden gelip slota sığmayan Jokerler için sırayla "hangisini bırakayım" sorar.</summary>
+        private void OfferPendingJokers(Action then)
+        {
+            string pending = run.TakePendingJoker();
+            if (pending == null || !Jokerler.Exists(pending))
+            {
+                then();
+                return;
+            }
+
+            JokerDef joker = Jokerler.ById(pending);
+            if (!masa.Visible) map.Show(run);
+            OfferJoker(joker, "Bir Armağan", $"{joker.Name} yanına gelmek istiyor.", () => OfferPendingJokers(then));
         }
 
         private static string TitleFor(string dialogueId)

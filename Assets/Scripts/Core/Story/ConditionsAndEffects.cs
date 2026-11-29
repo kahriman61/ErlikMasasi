@@ -187,7 +187,11 @@ namespace ErlikMasasi.Story
     {
         private readonly string jokerId;
         public JokerEffect(string jokerId) => this.jokerId = jokerId;
-        public override void Apply(StoryContext context) => context.Run?.TryAddJoker(jokerId);
+        public override void Apply(StoryContext context)
+        {
+            // Slot doluysa Joker kaybolmaz: arayüz Kam'a hangisini bırakacağını sorar.
+            if (context.Run != null && !context.Run.TryAddJoker(jokerId)) context.Run.QueueJoker(jokerId);
+        }
         public override string Describe() => $"Joker {jokerId}";
     }
 
