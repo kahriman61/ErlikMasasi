@@ -1,60 +1,47 @@
-# iPhone için imzasız .ipa üretir (Mac gerekmez; GitHub'ın Linux ve Mac sunucularında çalışır).
-# Çıkan .ipa'yı Sideloadly / AltStore gibi bir yükleyici kendi Apple hesabınla imzalayıp telefona kurar.
-# Gerekli depo sırları (Settings > Secrets and variables > Actions): UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD.
-# Kurulum adımları: Docs/IPHONE.md
+# iPhone için imzasız .ipa üretir. Unity lisansı gerekmez:
+# Xcode projesi Windows'ta üretilir (Erlik > iPhone Xcode projesi üret), tools/push-ios-xcode.ps1 onu sıkıştırıp
+# 90 MB'lık parçalar hâlinde `ios-xcode` dalına gönderir. Bu iş GitHub'ın Mac sunucusunda parçaları birleştirir,
+# Xcode ile imzasız derler ve .ipa'yı yükler. .ipa'yı Sideloadly / AltStore kendi Apple hesabınla imzalayıp kurar.
+# Ayrıntılar: Docs/IPHONE.md
 name: iPhone (.ipa)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ios-xcode]
 
 jobs:
-  xcode-project:
-    name: Unity -> Xcode projesi
-    runs-on: ubuntu-latest
+  ipa:
+    name: Xcode -> imzasız .ipa
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
-          lfs: true
+          ref: ios-xcode
 
-      - uses: actions/cache@v4
-        with:
-          path: Library
-          key: Library-iOS-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: Library-iOS-
-
-      - uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          targetPlatform: iOS
-          buildName: ErlikMasasi
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xcode-project
-          path: build/iOS
-          retention-days: 1
-
-  ipa:
-    name: Xcode -> imzasız .ipa
-    needs: xcode-project
-    runs-on: macos-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: xcode-project
-          path: xcode
+      - name: Parçaları birleştir ve aç
+        run: |
+          cat xcode.tgz.part* > xcode.tgz
+          echo "beklenen: $(cat xcode.tgz.sha256)"
+          echo "gelen:    $(shasum -a 256 xcode.tgz | cut -d' ' -f1)"
+          mkdir -p xcode
+          tar -xzf xcode.tgz -C xcode
+          # Windows'tan gelen arşivde çalıştırma izni yok: betikler ve IL2CPP araçları için geri ver.
+          chmod -R u+x xcode
+          find xcode -name "Unity-iPhone.xcodeproj" -maxdepth 3
 
       - name: Derle (imzasız)
         run: |
           PROJECT=$(find xcode -name "Unity-iPhone.xcodeproj" -maxdepth 3 | head -n 1)
-          echo "Proje: $PROJECT"
           xcodebuild -project "$PROJECT" -scheme Unity-iPhone -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/ErlikMasasi.xcarchive" archive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || { tail -n 80 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+          tail -n 15 "$RUNNER_TEMP/xcodebuild.log"
 
       - name: .ipa paketle
         run: |
