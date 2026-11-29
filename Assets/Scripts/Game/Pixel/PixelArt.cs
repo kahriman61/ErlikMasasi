@@ -88,6 +88,36 @@ namespace ErlikMasasi.Game.Pixel
             return new Color(0.85f, 0.85f, 0.85f);
         });
 
+        /// <summary>Dolu eşkenar dörtgen (beyaz; renk Image.color ile).</summary>
+        public static Sprite Diamond(int size) => Generated("diamond" + size, size, size, 0, (x, y) =>
+        {
+            float c = (size - 1) / 2f;
+            return Mathf.Abs(x - c) + Mathf.Abs(y - c) <= c + 0.25f ? Color.white : Color.clear;
+        });
+
+        /// <summary>Yumuşak, kademeli parıltı (merkezde opak, kenarda saydam).</summary>
+        public static Sprite Glow(int size) => Generated("glow" + size, size, size, 0, (x, y) =>
+        {
+            float c = (size - 1) / 2f;
+            float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
+            float a = Mathf.Clamp01(1f - d);
+            // Piksel sanatına uygun: alfa 4 kademeye yuvarlanır.
+            a = Mathf.Round(a * a * 4f) / 4f;
+            return new Color(1f, 1f, 1f, a);
+        });
+
+        /// <summary>Metin deseninden sprite: '#' beyaz piksel, diğerleri saydam. Satırlar yukarıdan aşağı.</summary>
+        public static Sprite Mask(string key, string[] rows)
+        {
+            int h = rows.Length;
+            int w = rows[0].Length;
+            return Generated("mask:" + key, w, h, 0, (x, y) =>
+            {
+                string row = rows[h - 1 - y];
+                return x < row.Length && row[x] == '#' ? Color.white : Color.clear;
+            });
+        }
+
         private static Sprite Generated(string key, int w, int h, int border, System.Func<int, int, Color> paint)
         {
             if (Cache.TryGetValue("gen:" + key, out Sprite cached) && cached != null) return cached;
