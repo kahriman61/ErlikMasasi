@@ -13,6 +13,12 @@ yükleyici (Sideloadly, AltStore vb.) kendi Apple hesabınla yapar. Uygulama hi�
    - `UNITY_PASSWORD`: Unity hesabının şifresi
    - `UNITY_LICENSE`: `C:\ProgramData\Unity\Unity_lic.ulf` dosyasının **tüm içeriği** (Not Defteri ile aç, kopyala)
 
+   Bu dosya yoksa: Unity Hub'ı aç, *Ayarlar (dişli) > Licenses > Add > Get a free personal license* ile kişisel
+   lisansı ekle; dosya genelde o zaman oluşur. Yeni lisans sistemi bazen yalnızca
+   `%LOCALAPPDATA%\Unity\licenses\UnityEntitlementLicense.xml` yazar; o dosya bilgisayara bağlıdır ve sunucuda çalışmaz.
+   `.ulf` hiç oluşmazsa B planı: Xcode projesi bu bilgisayarda üretilir (Unity'ye iOS modülü kurulur), GitHub'daki Mac
+   sunucusu yalnızca .ipa'ya çevirir.
+
    Bu bilgileri yalnızca sen, GitHub'ın sır alanına girersin; başka bir yere yazma.
 
 ## Her derlemede
