@@ -115,7 +115,7 @@ namespace ErlikMasasi.Game.Run
                     ShowSunak();
                     break;
                 case MapNodeType.TamgaTezgahi:
-                    ShowShop(Encounters.ShopOffers(run, node).ToList(), null);
+                    ShowShop(new Stall { Dice = Encounters.ShopOffers(run, node).ToList(), Jokers = Encounters.ShopJokers(run, node).ToList() }, null);
                     break;
                 case MapNodeType.KizlarinCadiri:
                     ShowDialogue(SampleContent.ErlikKizi, ShowMap);
@@ -130,12 +130,20 @@ namespace ErlikMasasi.Game.Run
         {
             ShowMap();
             bool hurt = run.Life < RunState.StartingLife;
-            modal.Show("Ocak İyesi", "Ocak", "Kayaların arasında söndürülmemiş bir ocak. İyesi ateşin başına oturmana izin veriyor.",
-                new[]
-                {
-                    new ModalView.Option("Ateşin başında dinlen (+1 can)", () => { run.Rest(); ShowMap(); }, hurt, "canın dolu", Theme.Gold),
-                    new ModalView.Option("Ateşi selamla ve yoluna devam et", ShowMap),
-                });
+            var options = new List<ModalView.Option>
+            {
+                new ModalView.Option("Ateşin başında dinlen (+1 can)", () => { run.Rest(); ShowMap(); }, hurt, "canın dolu", Theme.Gold),
+            };
+            string body = "Kayaların arasında söndürülmemiş bir ocak. İyesi ateşin başına oturmana izin veriyor; istersen yanındakileri de ateşte güçlendirir.";
+            foreach (string id in run.Jokers.Where(Jokerler.Exists))
+            {
+                JokerDef joker = Jokerler.ById(id);
+                bool canUpgrade = run.JokerLevel(id) < Jokerler.MaxLevel;
+                options.Add(new ModalView.Option($"{joker.Name} güçlensin (II)", () => { run.UpgradeJoker(id); Sfx.Play(Sfx.Magic); ShowMap(); }, canUpgrade, "zaten güçlü", Theme.Teal));
+                if (canUpgrade) body += $"\n{joker.Name} II: {joker.Describe(2)}";
+            }
+            options.Add(new ModalView.Option("Ateşi selamla ve yoluna devam et", ShowMap));
+            modal.Show("Ocak İyesi", "Ocak", body, options);
         }
 
         private void ShowSunak()
@@ -151,39 +159,115 @@ namespace ErlikMasasi.Game.Run
                 });
         }
 
-        private void ShowShop(List<DieDef> offers, string news)
+        /// <summary>Tamga Tezgâhı: bir düğümdeki teklifler (alınanlar listeden düşer).</summary>
+        private sealed class Stall
+        {
+            public List<DieDef> Dice;
+            public List<JokerDef> Jokers;
+        }
+
+        private void ShowShop(Stall stall, string news)
         {
             ShowMap();
+            string body = (news != null ? news + "\n\n" : "") +
+                          "Tezgâhtaki yaşlı kam kemik zarlarını ve tamgalarını sermiş. İyeler de burada, bir sahip arıyor." +
+                          $"\n\nKut: {run.Kut}   Joker slotu: {run.Jokers.Count}/{RunState.JokerSlotCount}";
+            modal.Show("Tamga Tezgâhı", "Tezgâh", body, new[]
+            {
+                new ModalView.Option($"Zarlara bak ({stall.Dice.Count})", () => ShowDiceStall(stall, null), stall.Dice.Count > 0, "kalmadı", Theme.Ink),
+                new ModalView.Option($"İyelere ve tamgalara bak ({stall.Jokers.Count})", () => ShowJokerStall(stall, null), stall.Jokers.Count > 0, "kalmadı", Theme.Teal),
+                new ModalView.Option("Tezgâhtan ayrıl", ShowMap, color: Theme.Muted),
+            });
+        }
+
+        private void ShowDiceStall(Stall stall, string news)
+        {
             var options = new List<ModalView.Option>();
-            foreach (DieDef die in offers)
+            foreach (DieDef die in stall.Dice)
             {
                 int slot = Encounters.ReplaceSlotFor(run, die);
                 bool affordable = run.Kut >= die.Price;
                 string why = slot < 0 ? "setinde yeri yok" : "Kut yetmiyor";
-                options.Add(new ModalView.Option($"{die.Name} - {die.Price} Kut", () => Buy(offers, die), affordable && slot >= 0, why, Theme.Ink));
+                options.Add(new ModalView.Option($"{die.Name} - {die.Price} Kut", () => BuyDie(stall, die), affordable && slot >= 0, why, Theme.Ink));
             }
-            options.Add(new ModalView.Option("Tezgâhtan ayrıl", ShowMap, color: Theme.Muted));
+            options.Add(new ModalView.Option("Geri", () => ShowShop(stall, null), color: Theme.Muted));
 
-            string list = string.Join("\n", offers.Select(d => $"{d.Name}: {d.Desc}"));
-            string body = (news != null ? news + "\n\n" : "") + (offers.Count > 0 ? list : "Tezgâhta zar kalmadı.") + $"\n\nKut: {run.Kut}";
-            modal.Show("Tamga Tezgâhı", "Zar Tezgâhı", body, options);
+            string list = string.Join("\n", stall.Dice.Select(d => $"{d.Name}: {d.Desc}"));
+            string body = (news != null ? news + "\n\n" : "") + (stall.Dice.Count > 0 ? list : "Tezgâhta zar kalmadı.") +
+                          $"\n\nAldığın zar setindeki en ucuz zarın yerine geçer. Kut: {run.Kut}";
+            modal.Show("Tamga Tezgâhı", "Zarlar", body, options);
         }
 
-        private void Buy(List<DieDef> offers, DieDef die)
+        private void BuyDie(Stall stall, DieDef die)
         {
-            Encounters.BuyResult result = Encounters.Buy(run, die, out _, out DieDef replaced);
-            if (result == Encounters.BuyResult.Bought)
+            if (Encounters.Buy(run, die, out _, out DieDef replaced) == Encounters.BuyResult.Bought)
             {
                 Sfx.Play(Sfx.Coin);
-                offers.Remove(die);
-                ShowShop(offers, $"{die.Name} aldın, {replaced.Name} tezgâhta kaldı.");
+                stall.Dice.Remove(die);
+                ShowDiceStall(stall, $"{die.Name} aldın, {replaced.Name} tezgâhta kaldı.");
             }
             else
             {
-                ShowShop(offers, null);
+                ShowDiceStall(stall, null);
             }
         }
 
+        private void ShowJokerStall(Stall stall, string news)
+        {
+            var options = new List<ModalView.Option>();
+            foreach (JokerDef joker in stall.Jokers)
+            {
+                string why = !run.HasFreeJokerSlot ? "slot dolu" : "Kut yetmiyor";
+                bool ok = run.HasFreeJokerSlot && run.Kut >= joker.Price;
+                options.Add(new ModalView.Option($"{joker.Name} - {joker.Price} Kut", () => BuyJoker(stall, joker), ok, why, Theme.Teal));
+            }
+            options.Add(new ModalView.Option("Geri", () => ShowShop(stall, null), color: Theme.Muted));
+
+            string list = string.Join("\n", stall.Jokers.Select(j => $"{j.Name}: {j.Describe(1)}"));
+            string body = (news != null ? news + "\n\n" : "") + (stall.Jokers.Count > 0 ? list : "Tezgâhta iye kalmadı.") +
+                          $"\n\nKut: {run.Kut}   Joker slotu: {run.Jokers.Count}/{RunState.JokerSlotCount}";
+            modal.Show("Tamga Tezgâhı", "İyeler ve Tamgalar", body, options);
+        }
+
+        private void BuyJoker(Stall stall, JokerDef joker)
+        {
+            if (Encounters.BuyJoker(run, joker) == Encounters.BuyResult.Bought)
+            {
+                Sfx.Play(Sfx.Magic);
+                stall.Jokers.Remove(joker);
+                ShowJokerStall(stall, $"{joker.Name} artık yanında.");
+            }
+            else
+            {
+                ShowJokerStall(stall, null);
+            }
+        }
+
+        /// <summary>Bir Joker kazanıldı: slot boşsa eklenir, doluysa Kam hangisini bırakacağını seçer.</summary>
+        private void OfferJoker(JokerDef joker, string title, string intro, Action then)
+        {
+            if (joker == null)
+            {
+                then();
+                return;
+            }
+
+            string body = $"{intro}\n\n{joker.Name}: {joker.Describe(1)}";
+            if (run.HasFreeJokerSlot)
+            {
+                modal.Show(null, title, body, new[]
+                {
+                    new ModalView.Option($"{joker.Name} yanına gelsin", () => { run.TryAddJoker(joker.Id); Sfx.Play(Sfx.Magic); then(); }, color: Theme.Teal),
+                    new ModalView.Option("Bırak", then, color: Theme.Muted),
+                });
+                return;
+            }
+
+            var options = run.Jokers.Where(Jokerler.Exists).Select(id => new ModalView.Option(
+                $"{Jokerler.ById(id).Name} yerine al", () => { run.ReplaceJoker(id, joker.Id); Sfx.Play(Sfx.Magic); then(); }, color: Theme.Teal)).ToList();
+            options.Add(new ModalView.Option("Bırak", then, color: Theme.Muted));
+            modal.Show(null, title, body + "\n\nİki slotun da dolu; biri gitmeli.", options);
+        }
         private void ShowUnknown()
         {
             StoryEvent storyEvent = EventPicker.Pick(SampleContent.Events, run.Context, eventRng);
@@ -242,7 +326,8 @@ namespace ErlikMasasi.Game.Run
         private void PlayTable(TableSetup table)
         {
             map.Visible = false;
-            masa.Play(table, run.DiceSet(), won => OnTableFinished(table, won), Status);
+            List<JokerModifier> jokerMods = run.JokerModifiersFor(table, out List<string> sealedJokers);
+            masa.Play(table, run.DiceSet(), won => OnTableFinished(table, won), Status, jokerMods, sealedJokers);
         }
 
         private void OnTableFinished(TableSetup table, bool won)
@@ -253,6 +338,9 @@ namespace ErlikMasasi.Game.Run
             {
                 case TableResult.Won:
                     ShowMap();
+                    if (table.Kind == TableKind.Zorlu)
+                        OfferJoker(Encounters.RewardJoker(run, run.Navigator.Current), "Kara Kam'ın Armağanı",
+                            "Kara Kam yenilgiyi kabul etti. Yanındaki iyelerden biri artık sana bakıyor.", ShowMap);
                     break;
 
                 case TableResult.LostLife:

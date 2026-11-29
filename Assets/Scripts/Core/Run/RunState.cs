@@ -147,14 +147,56 @@ namespace ErlikMasasi.Run
             return TableResult.Won;
         }
 
+        private readonly Dictionary<string, int> jokerLevels = new Dictionary<string, int>();
+
+        public bool HasFreeJokerSlot => jokers.Count < JokerSlotCount;
+
+        /// <summary>Joker ekler. Slot doluysa ya da aynı Joker zaten varsa reddeder.</summary>
         public bool TryAddJoker(string jokerId)
         {
-            if (jokers.Count >= JokerSlotCount) return false;
+            if (jokers.Count >= JokerSlotCount || jokers.Contains(jokerId)) return false;
             jokers.Add(jokerId);
+            jokerLevels[jokerId] = 1;
             return true;
         }
 
-        public bool RemoveJoker(string jokerId) => jokers.Remove(jokerId);
+        public bool RemoveJoker(string jokerId)
+        {
+            jokerLevels.Remove(jokerId);
+            return jokers.Remove(jokerId);
+        }
+
+        /// <summary>Dolu bir slottaki Jokeri yenisiyle değiştirir (eskisi kaybolur).</summary>
+        public bool ReplaceJoker(string oldId, string newId)
+        {
+            int index = jokers.IndexOf(oldId);
+            if (index < 0 || jokers.Contains(newId)) return false;
+            jokerLevels.Remove(oldId);
+            jokers[index] = newId;
+            jokerLevels[newId] = 1;
+            return true;
+        }
+
+        public int JokerLevel(string jokerId) => jokerLevels.TryGetValue(jokerId, out int level) ? level : 0;
+
+        /// <summary>Ocakta güçlendirme: seviye 1 → 2.</summary>
+        public bool UpgradeJoker(string jokerId)
+        {
+            if (!jokers.Contains(jokerId) || JokerLevel(jokerId) >= Jokerler.MaxLevel) return false;
+            jokerLevels[jokerId] = JokerLevel(jokerId) + 1;
+            return true;
+        }
+
+        /// <summary>
+        /// Bu masada çalışacak Joker etkileri. Kat beyi slot mühürlerse (Yabaş Han) son Jokerler masa boyunca uyur.
+        /// </summary>
+        public List<JokerModifier> JokerModifiersFor(TableSetup table, out List<string> sealedJokers)
+        {
+            int sealedCount = table.Modifiers.Sum(m => m.SealedJokerSlots);
+            int active = Math.Max(0, jokers.Count - sealedCount);
+            sealedJokers = jokers.Skip(active).ToList();
+            return jokers.Take(active).Where(Jokerler.Exists).Select(id => Jokerler.ById(id).Create(JokerLevel(id))).ToList();
+        }
 
         /// <summary>Erlik ruhu geri alır: ölüm sayısı kalıcı olarak artar, yeni run köprü başından başlar.</summary>
         public RunState DieAndRestart(int newSeed)

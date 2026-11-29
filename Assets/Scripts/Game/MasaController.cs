@@ -59,6 +59,10 @@ namespace ErlikMasasi.Game
         private PixelText overlayTitle;
         private PixelText overlayText;
         private PixelText overlayButtonLabel;
+        private PixelText jokerStrip;
+        private PixelText jokerNote;
+        private float jokerNoteUntil;
+        private List<JokerModifier> jokers = new List<JokerModifier>();
 
         public DiceMatch Match => match;
         public bool Busy => busy;
@@ -98,7 +102,8 @@ namespace ErlikMasasi.Game
         }
 
         /// <summary>Bir masaya oturur. Maç bitince Kam "Devam"a basınca onFinished(kazandı mı) çağrılır.</summary>
-        public void Play(TableSetup table, DieDef[] kamDice, Action<bool> finished, string status)
+        public void Play(TableSetup table, DieDef[] kamDice, Action<bool> finished, string status,
+            IReadOnlyList<JokerModifier> jokerMods = null, IReadOnlyList<string> sealedJokers = null)
         {
             StopAllCoroutines();
             busy = false;
@@ -108,7 +113,8 @@ namespace ErlikMasasi.Game
             onFinished = finished;
 
             int matchSeed = seed != 0 ? seed : Environment.TickCount;
-            match = DiceMatch.Create(matchSeed, table.Target, table.Modifiers, kamSet: kamDice, rakipSet: table.OpponentDice);
+            jokers = jokerMods?.ToList() ?? new List<JokerModifier>();
+            match = DiceMatch.Create(matchSeed, table.Target, table.Modifiers.Concat(jokers), kamSet: kamDice, rakipSet: table.OpponentDice);
             bot = new ZarBot();
 
             string where = table.Kind == TableKind.Erlik ? "ERLİK'İN SARAYI" : $"KAT {table.Floor}/9 - {Upper(table.Theme)}";
@@ -122,8 +128,11 @@ namespace ErlikMasasi.Game
             overlayButtonLabel.Text = finished != null ? "DEVAM" : "YENİ MASA";
 
             foreach (PixelDie die in dice) die.Hide();
+            jokerStrip.Text = DescribeJokers(jokers, sealedJokers);
+            jokerNote.Text = "";
             SetMessage("Sıra sende. Zar at!", Theme.Ink);
             RefreshAll();
+            FlashJokers();
         }
 
         // ---------------------------------------------------------------- Girdi
@@ -131,6 +140,7 @@ namespace ErlikMasasi.Game
         private void Update()
         {
             Keyboard keyboard = Keyboard.current;
+            if (jokerNote.Text.Length > 0 && Time.time > jokerNoteUntil) jokerNote.Text = "";
             if (keyboard == null || match == null || !Visible) return;
 
             if (match.Winner != null)
@@ -167,9 +177,11 @@ namespace ErlikMasasi.Game
             if (match.Phase == MatchPhase.NeedKeep)
             {
                 if (SelectionScore() <= 0) return;
-                hot = selection.Count >= match.DiceLeft;
+                int leftAfter = match.DiceLeft - selection.Count;
                 match.Keep(selection.ToArray());
+                hot = match.DiceLeft == DiceMatch.DiceCount && leftAfter < DiceMatch.DiceCount;
                 selection.Clear();
+                FlashJokers();
             }
             else if (match.Phase != MatchPhase.NeedRoll)
             {
@@ -185,8 +197,9 @@ namespace ErlikMasasi.Game
 
             match.Keep(selection.ToArray());
             selection.Clear();
-            int points = match.TurnPoints;
             match.Bank();
+            int points = match.History[match.History.Count - 1].Points;
+            FlashJokers();
 
             Sfx.Play(Sfx.Coin);
             foreach (PixelDie die in dice) die.Hide();
@@ -212,6 +225,7 @@ namespace ErlikMasasi.Game
             int atRisk = match.TurnPoints;
             bool bust = match.Roll();
             yield return AnimateRoll(bust ? -1 : match.DarkDieIndex, bust ? new HashSet<int>() : match.BurnedFaces());
+            FlashJokers();
 
             if (bust)
             {
@@ -388,7 +402,7 @@ namespace ErlikMasasi.Game
         private int SelectionScore()
         {
             if (selection.Count == 0) return FarkleScoring.Invalid;
-            return FarkleScoring.Score(FarkleScoring.Values(match.CurrentRoll, selection), match.BurnedFaces());
+            return match.PreviewKeep(selection);
         }
 
         private void RefreshAll()
@@ -463,6 +477,23 @@ namespace ErlikMasasi.Game
         private static string DescribeSet(IReadOnlyList<DieDef> set) =>
             string.Join(", ", set.GroupBy(d => d.Name).Select(g => g.Count() + " " + g.Key));
 
+        /// <summary>Jokerlerin bıraktığı notları altın renkli satırda gösterir.</summary>
+        private void FlashJokers()
+        {
+            List<string> notes = jokers.SelectMany(j => j.TakeNotices()).ToList();
+            if (notes.Count == 0) return;
+            Sfx.Play(Sfx.Magic, 0.8f);
+            jokerNote.Text = string.Join("   ", notes);
+            jokerNoteUntil = Time.time + 2.5f;
+        }
+
+        private static string DescribeJokers(IReadOnlyList<JokerModifier> active, IReadOnlyList<string> sealedIds)
+        {
+            var parts = active.Select(j => j.Def.Name + (j.Level > 1 ? " II" : "")).ToList();
+            if (sealedIds != null) parts.AddRange(sealedIds.Where(Jokerler.Exists).Select(id => Jokerler.ById(id).Name + " (mühürlü)"));
+            return parts.Count == 0 ? "" : "JOKER: " + string.Join(", ", parts);
+        }
+
         private void OnOverlayContinue()
         {
             if (match == null || match.Winner == null) return;
@@ -498,6 +529,10 @@ namespace ErlikMasasi.Game
             floorLabel = PixelUi.Label(root, "FloorLabel", "", 260, 6, 216, 13, Theme.Gold, Align.Right);
             PixelUi.Label(root, "Hint", "1-6: seç   Boşluk: at   Enter: bas", 260, 18, 216, 13, Theme.Muted, Align.Right);
             statusLabel = PixelUi.Label(root, "Status", "", 260, 30, 216, 13, Theme.Ink, Align.Right);
+
+            // Jokerler (Kam panelinin üstü) ve tetiklenme notu
+            jokerStrip = PixelUi.Label(root, "Jokers", "", 6, 168, 340, 13, Theme.Teal);
+            jokerNote = PixelUi.Label(root, "JokerNote", "", 120, 104, 240, 13, Theme.Gold, Align.Center);
 
             // Kam (sol alt)
             PixelUi.Panel(root, "KamPanel", 4, 182, 204, 84);

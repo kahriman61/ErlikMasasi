@@ -181,6 +181,15 @@ namespace ErlikMasasi.Zar
             return false;
         }
 
+        /// <summary>Bu seçim ayrılırsa kaç puan yazar (Joker bonusları dahil, sıcak zar bonusu hariç). Geçersizse <see cref="FarkleScoring.Invalid"/>.</summary>
+        public int PreviewKeep(IReadOnlyCollection<int> indices)
+        {
+            if (Phase != MatchPhase.NeedKeep || indices == null || indices.Count == 0) return FarkleScoring.Invalid;
+            int[] values = FarkleScoring.Values(CurrentRoll, indices.ToList());
+            int points = FarkleScoring.Score(values, BurnedFaces());
+            return points <= 0 ? FarkleScoring.Invalid : modifiers.Aggregate(points, (p, m) => m.KeepPoints(Current, values, p));
+        }
+
         /// <summary>Atıştaki zarlardan puanlı olanları kenara ayırır (indeksler).</summary>
         public int Keep(params int[] indices)
         {
@@ -194,6 +203,7 @@ namespace ErlikMasasi.Zar
             int[] values = FarkleScoring.Values(CurrentRoll, indices);
             int points = FarkleScoring.Score(values, BurnedFaces());
             if (points <= 0) throw new InvalidOperationException($"Bu zarlar puan yapmaz: {string.Join(",", values)}");
+            points = modifiers.Aggregate(points, (p, m) => m.KeepPoints(Current, values, p));
 
             bool firstKeep = keptThisTurn.Count == 0;
             TurnPoints += points;
@@ -209,7 +219,13 @@ namespace ErlikMasasi.Zar
             }
 
             int hotAt = modifiers.Aggregate(0, (current, m) => m.HotDiceAtRemaining(Current, current));
-            if (hand.Count <= hotAt) RefillHand();
+            if (hand.Count <= hotAt)
+            {
+                RefillHand();
+                int bonus = modifiers.Sum(m => m.HotDiceBonus(Current));
+                TurnPoints += bonus;
+                points += bonus;
+            }
 
             CurrentRoll = CurrentRoll.Where((_, i) => !indices.Contains(i)).ToArray();
             CurrentDice = CurrentDice.Where((_, i) => !indices.Contains(i)).ToArray();
@@ -223,6 +239,7 @@ namespace ErlikMasasi.Zar
         {
             if (Phase != MatchPhase.RollOrBank) throw new InvalidOperationException("Puan basmak için önce zar ayrılmalı");
 
+            TurnPoints = modifiers.Aggregate(TurnPoints, (p, m) => m.BankPoints(Current, p));
             AddScore(Current, TurnPoints);
             lastKept[(int)Current] = new List<int>(keptThisTurn);
             EndTurn(TurnOutcome.Banked, TurnPoints);
@@ -238,8 +255,16 @@ namespace ErlikMasasi.Zar
         private void Bust()
         {
             bool saved = modifiers.Any(m => m.SavesFromBust(Current, TurnPoints)) && TurnPoints > 0;
-            if (saved) AddScore(Current, TurnPoints);
-            EndTurn(saved ? TurnOutcome.BustSaved : TurnOutcome.Busted, saved ? TurnPoints : 0);
+            if (saved)
+            {
+                AddScore(Current, TurnPoints);
+                EndTurn(TurnOutcome.BustSaved, TurnPoints);
+                return;
+            }
+
+            int salvage = Math.Min(TurnPoints, modifiers.Sum(m => m.BustSalvage(Current, TurnPoints)));
+            if (salvage > 0) AddScore(Current, salvage);
+            EndTurn(TurnOutcome.Busted, salvage);
         }
 
         private void EndTurn(TurnOutcome outcome, int points)

@@ -63,10 +63,10 @@ namespace ErlikMasasi.Game.Run
             for (int i = 0; i < diceIcons.Length; i++)
                 diceIcons[i] = PixelUi.Image(root, "SetDie" + (i + 1), null, 10 + i % 3 * 37, 114 + i / 3 * 36, PixelArt.DieSize, PixelArt.DieSize);
 
-            PixelUi.Label(root, "JokerTitle", "JOKERLER", 10, 186, 112, 13, Theme.Muted);
-            jokerText = PixelUi.Label(root, "Jokers", "", 10, 198, 112, 13, Theme.Teal);
-            PixelUi.Image(root, "LegendLine", PixelArt.Pixel, 10, 215, 110, 1, Theme.PanelLine);
-            PixelUi.Label(root, "Legend", "M masa   Z zorlu\n? olay   O ocak\nT tezgâh S sunak\nÇ kızların çadırı", 10, 219, 112, 44, Theme.Muted);
+            PixelUi.Label(root, "JokerTitle", "JOKERLER", 10, 184, 112, 13, Theme.Muted);
+            jokerText = PixelUi.Label(root, "Jokers", "", 10, 195, 112, 22, Theme.Teal);
+            PixelUi.Image(root, "LegendLine", PixelArt.Pixel, 10, 218, 110, 1, Theme.PanelLine);
+            PixelUi.Label(root, "Legend", "M masa   Z zorlu\n? olay   O ocak\nT tezgâh S sunak\nÇ kızların çadırı", 10, 221, 112, 44, Theme.Muted);
 
             hint = PixelUi.Label(root, "Hint", "", AreaX, 4, AreaW, 13, Theme.Ink, Align.Center);
             mapLayer = PixelUi.Node(root, "Map", 0, 0, PixelStage.ViewW, PixelStage.ViewH);
@@ -108,7 +108,7 @@ namespace ErlikMasasi.Game.Run
 
             DieDef[] set = run.DiceSet();
             for (int i = 0; i < diceIcons.Length; i++) diceIcons[i].sprite = PixelArt.Die(set[i], 5);
-            jokerText.Text = run.Jokers.Count == 0 ? "-" : string.Join("\n", run.Jokers.Select(JokerName));
+            jokerText.Text = run.Jokers.Count == 0 ? "-" : string.Join("\n", run.Jokers.Select(id => JokerName(id) + (run.JokerLevel(id) > 1 ? " II" : "")));
         }
 
         public static string TierName(KarmaTier tier)
@@ -123,7 +123,7 @@ namespace ErlikMasasi.Game.Run
             }
         }
 
-        public static string JokerName(string id) => id == SampleContent.Jokers.ErlikZari ? "Erlik'in Zarı" : id;
+        public static string JokerName(string id) => Jokerler.Exists(id) ? Jokerler.ById(id).Name : id;
 
         // ---------------------------------------------------------------- Harita
 

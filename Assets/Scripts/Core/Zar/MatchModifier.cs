@@ -46,6 +46,18 @@ namespace ErlikMasasi.Zar
         /// <summary>Batınca çağrılır. true dönerse tur puanı kaybolmaz, kasaya yazılır.</summary>
         public virtual bool SavesFromBust(Side mover, int turnPoints) => false;
 
+        /// <summary>Kenara ayrılan zarların puanı (ayrılan değerler ve normal puanı verilir).</summary>
+        public virtual int KeepPoints(Side mover, IReadOnlyList<int> values, int points) => points;
+
+        /// <summary>Sıcak zar yapılınca tur puanına eklenen bonus.</summary>
+        public virtual int HotDiceBonus(Side mover) => 0;
+
+        /// <summary>Kasaya yazılacak tur puanı (basarken).</summary>
+        public virtual int BankPoints(Side mover, int turnPoints) => turnPoints;
+
+        /// <summary>Batınca tur puanının yine de kasaya yazılan kısmı (kısmi kurtarma).</summary>
+        public virtual int BustSalvage(Side mover, int turnPoints) => 0;
+
         /// <summary>Tur bitince: kasaya yazıldı mı ve bu tur kenara ayrılan zarlar.</summary>
         public virtual void OnTurnEnd(Side mover, bool banked, IReadOnlyList<int> keptThisTurn) { }
 

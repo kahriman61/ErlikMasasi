@@ -175,6 +175,38 @@ namespace ErlikMasasi.Run
             return -1;
         }
 
+        // ---------------------------------------------------------------- Jokerler
+
+        /// <summary>Tezgâhtaki iki Joker (Kam'da olmayanlardan). Aynı run + kat + düğüm aynı teklifleri verir.</summary>
+        public static JokerDef[] ShopJokers(RunState run, MapNode node) =>
+            PickJokers(run, GameRandom.Combine(run.Seed, run.Floor, node.Row * 10 + node.Column + 31), 2);
+
+        /// <summary>Zorlu Masa ödülü: Kam'da olmayan rastgele bir Joker (hiç kalmadıysa null).</summary>
+        public static JokerDef RewardJoker(RunState run, MapNode node) =>
+            PickJokers(run, GameRandom.Combine(run.Seed, run.Floor, node.Row * 10 + node.Column + 53), 1).FirstOrDefault();
+
+        private static JokerDef[] PickJokers(RunState run, int seed, int count)
+        {
+            var rng = new GameRandom(seed);
+            List<JokerDef> pool = Jokerler.ForSale.Where(j => !run.Jokers.Contains(j.Id)).ToList();
+            var picks = new List<JokerDef>();
+            while (picks.Count < count && pool.Count > 0)
+            {
+                JokerDef pick = pool[rng.Range(0, pool.Count)];
+                picks.Add(pick);
+                pool.Remove(pick);
+            }
+            return picks.ToArray();
+        }
+
+        public static BuyResult BuyJoker(RunState run, JokerDef joker)
+        {
+            if (run.Kut < joker.Price) return BuyResult.NotEnoughKut;
+            if (!run.TryAddJoker(joker.Id)) return BuyResult.NoSlot;
+            run.AddKut(-joker.Price);
+            return BuyResult.Bought;
+        }
+
         public enum BuyResult { Bought, NotEnoughKut, NoSlot }
 
         public static BuyResult Buy(RunState run, DieDef die, out int replacedIndex, out DieDef replaced)
