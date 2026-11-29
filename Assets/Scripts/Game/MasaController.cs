@@ -526,7 +526,7 @@ namespace ErlikMasasi.Game
             bossBar = PixelUi.Bar(root, "BossScore", 78, 70, 126, Theme.Blood);
 
             floorLabel = PixelUi.Label(root, "FloorLabel", "", 260, 6, 216, 13, Theme.Gold, Align.Right);
-            PixelUi.Label(root, "Hint", "1-6: seç   Boşluk: at   Enter: bas", 260, 18, 216, 13, Theme.Muted, Align.Right);
+            PixelUi.Label(root, "Hint", PixelStage.IsTouchDevice ? "Zarlara dokunarak seç" : "1-6: seç   Boşluk: at   Enter: bas", 260, 18, 216, 13, Theme.Muted, Align.Right);
             statusLabel = PixelUi.Label(root, "Status", "", 260, 30, 216, 13, Theme.Ink, Align.Right);
 
             // Jokerler (Kam panelinin üstü) ve tetiklenme notu

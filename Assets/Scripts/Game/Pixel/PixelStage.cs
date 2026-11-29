@@ -43,23 +43,47 @@ namespace ErlikMasasi.Game.Pixel
                 es.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
             }
 
+            // Telefonda pil için 60 kare yeter (varsayılan 30 animasyonları kesik gösterir).
+            if (IsTouchDevice) Application.targetFrameRate = 60;
+
             stage.ApplyScale();
             return stage;
         }
 
+        private Rect lastSafeArea;
+
         private void Update()
         {
-            if (Screen.width != lastScreen.x || Screen.height != lastScreen.y) ApplyScale();
+            if (Screen.width != lastScreen.x || Screen.height != lastScreen.y || Screen.safeArea != lastSafeArea) ApplyScale();
         }
 
+        /// <summary>
+        /// Sahne, ekranın güvenli alanına sığdırılır (iPhone'da çentik ve ev çubuğu kesmesin) ve o alanın ortasına konur.
+        /// </summary>
         private void ApplyScale()
         {
             lastScreen = new Vector2Int(Screen.width, Screen.height);
-            float fit = Mathf.Min((float)Screen.width / ViewW, (float)Screen.height / ViewH);
+            lastSafeArea = Screen.safeArea;
+            Rect safe = lastSafeArea.width > 0 && lastSafeArea.height > 0 ? lastSafeArea : new Rect(0, 0, Screen.width, Screen.height);
+
+            float fit = Mathf.Min(safe.width / ViewW, safe.height / ViewH);
             // Tam sayı ölçek siyah boşluğu çeyrekten fazla büyütürse ekranı doldur (Point filtre keskin kalır).
             Scale = Mathf.Max(1, Mathf.FloorToInt(fit));
             bool wasteful = fit < 1f || Scale / fit < 0.8f;
             scaler.scaleFactor = wasteful ? fit : Scale;
+
+            // Güvenli alanın merkezi ekran merkezinden kaymışsa sahneyi oraya taşı (kanvas birimiyle).
+            Vector2 offset = safe.center - new Vector2(Screen.width / 2f, Screen.height / 2f);
+            Root.anchoredPosition = offset / scaler.scaleFactor;
+            baseOffset = Root.anchoredPosition;
         }
+
+        private Vector2 baseOffset;
+
+        /// <summary>Sahnenin güvenli alana göre dinlenme konumu (sarsıntı efektleri buna göre sapar).</summary>
+        public Vector2 BaseOffset => baseOffset;
+
+        /// <summary>Dokunmatik cihaz mı (telefon/tablet): fareyle "üstüne gelme" yok, klavye yok.</summary>
+        public static bool IsTouchDevice => Application.isMobilePlatform;
     }
 }

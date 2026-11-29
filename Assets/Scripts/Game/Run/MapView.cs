@@ -140,7 +140,7 @@ namespace ErlikMasasi.Game.Run
             jokers = PixelUi.Label(root, "JokerTitle", "", x, 118, 112, 13, Dim);
             for (int i = 0; i < jokerSlots.Length; i++) jokerSlots[i] = new JokerSlot(root, x, 132 + i * 36);
 
-            PixelUi.Label(root, "Help", "Bilgi için bir\ndüğümün üstüne gel.", x, 240, 114, 26, IconPast);
+            PixelUi.Label(root, "Help", PixelStage.IsTouchDevice ? "Düğüme dokun: bilgi.\nTekrar dokun: git." : "Bilgi için bir\ndüğümün üstüne gel.", x, 240, 114, 26, IconPast);
         }
 
         public bool Visible
@@ -236,6 +236,7 @@ namespace ErlikMasasi.Game.Run
         {
             foreach (Transform child in mapLayer) UnityEngine.Object.Destroy(child.gameObject);
             widgets.Clear();
+            tappedNode = null;
 
             FloorMap map = run.Map;
             if (map == null) return;
@@ -347,7 +348,7 @@ namespace ErlikMasasi.Game.Run
                 var button = outer.gameObject.AddComponent<UnityEngine.UI.Button>();
                 button.transition = UnityEngine.UI.Selectable.Transition.None;
                 button.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None };
-                button.onClick.AddListener(() => onNodeChosen(node));
+                button.onClick.AddListener(() => OnNodeTapped(node, isBoss, state));
             }
 
             var hover = outer.gameObject.AddComponent<HoverHint>();
@@ -357,9 +358,30 @@ namespace ErlikMasasi.Game.Run
                 string where = state == NodeState.Open ? "Gidebilirsin." : state == NodeState.Here ? "Buradasın." : state == NodeState.Past ? "Geçtin." : "Henüz uzak.";
                 ShowInfo(title, text + "\n\n" + where, isBoss ? BossIcon : state == NodeState.Open ? Theme.Accent : PathWalked);
             };
-            hover.Exit = () => ShowInfo(defaultTitle, defaultInfo, PathWalked);
+            // Dokunmatikte parmak kalkınca "çıkış" gelir; bilgi kutusu açık kalsın.
+            if (!PixelStage.IsTouchDevice) hover.Exit = () => ShowInfo(defaultTitle, defaultInfo, PathWalked);
 
             return new NodeWidget { Glow = glow, GlowAlpha = glowAlpha };
+        }
+
+        private MapNode tappedNode;
+
+        /// <summary>
+        /// Fareyle tek tık gider. Dokunmatikte üstüne gelme olmadığından ilk dokunuş düğümün bilgisini gösterir,
+        /// aynı düğüme ikinci dokunuş oraya gider.
+        /// </summary>
+        private void OnNodeTapped(MapNode node, bool isBoss, NodeState state)
+        {
+            if (!PixelStage.IsTouchDevice || tappedNode == node)
+            {
+                tappedNode = null;
+                onNodeChosen(node);
+                return;
+            }
+
+            tappedNode = node;
+            (string title, string text) = Describe(node, isBoss);
+            ShowInfo(title, text + "\n\nGitmek için bir daha dokun.", isBoss ? BossIcon : Theme.Accent);
         }
 
         private void ShowInfo(string title, string text, Color titleColor)

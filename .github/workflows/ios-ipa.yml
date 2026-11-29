@@ -1,0 +1,70 @@
+# iPhone için imzasız .ipa üretir (Mac gerekmez; GitHub'ın Linux ve Mac sunucularında çalışır).
+# Çıkan .ipa'yı Sideloadly / AltStore gibi bir yükleyici kendi Apple hesabınla imzalayıp telefona kurar.
+# Gerekli depo sırları (Settings > Secrets and variables > Actions): UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD.
+# Kurulum adımları: Docs/IPHONE.md
+name: iPhone (.ipa)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  xcode-project:
+    name: Unity -> Xcode projesi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-iOS-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-iOS-
+
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: iOS
+          buildName: ErlikMasasi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xcode-project
+          path: build/iOS
+          retention-days: 1
+
+  ipa:
+    name: Xcode -> imzasız .ipa
+    needs: xcode-project
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: xcode-project
+          path: xcode
+
+      - name: Derle (imzasız)
+        run: |
+          PROJECT=$(find xcode -name "Unity-iPhone.xcodeproj" -maxdepth 3 | head -n 1)
+          echo "Proje: $PROJECT"
+          xcodebuild -project "$PROJECT" -scheme Unity-iPhone -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/ErlikMasasi.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""
+
+      - name: .ipa paketle
+        run: |
+          mkdir -p Payload
+          cp -R "$RUNNER_TEMP/ErlikMasasi.xcarchive/Products/Applications/"*.app Payload/
+          zip -qry ErlikMasasi.ipa Payload
+          ls -lh ErlikMasasi.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ErlikMasasi-ipa
+          path: ErlikMasasi.ipa
+          retention-days: 14
