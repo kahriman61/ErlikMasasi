@@ -3,54 +3,56 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using ErlikMasasi.Content;
+using ErlikMasasi.Game.Pixel;
 using ErlikMasasi.Game.UI;
 using ErlikMasasi.Zar;
-using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace ErlikMasasi.Game
 {
     /// <summary>
-    /// Tek bir bas-kalk masası: Kam (oyuncu) kat beyine karşı. Arayüzü çalışma anında kurar.
-    /// Klavye: Boşluk = at, Enter = bas, 1-6 = zar seç, R = (maç bitince) yeni masa.
+    /// Tek bir bas-kalk masası: Kam (oyuncu) kat beyine karşı, 480x270 piksel sahnede.
+    /// Klavye: 1-6 = zar seç, Boşluk = at, Enter = bas, R = (maç bitince) yeni masa.
     /// </summary>
     public sealed class MasaController : MonoBehaviour
     {
-        private const int MaxKeptShown = 18;
-        private const float DieSize = 150f;
-        private const float DieGap = 40f;
+        private const int DiceY = 142;
+        private const int DieStep = 36;
+
+        private static readonly string[] PortraitIds = { "karas", "matir", "singay", "komur", "badis", "yabas", "temir", "ucar", "kerey", "erlik" };
 
         [SerializeField, Range(1, 10)] private int floor = 1;
         [Tooltip("0 = her masada rastgele")]
         [SerializeField] private int seed;
-        [SerializeField] private float botStepDelay = 0.75f;
-        [SerializeField] private float rollDuration = 0.45f;
+        [SerializeField] private float botStepDelay = 0.7f;
+        [SerializeField] private float rollDuration = 0.5f;
 
         private readonly List<int> selection = new List<int>();
-        private readonly DieView[] dice = new DieView[DiceMatch.DiceCount];
-        private readonly DieView[] keptDice = new DieView[MaxKeptShown];
+        private readonly PixelDie[] dice = new PixelDie[DiceMatch.DiceCount];
 
         private DiceMatch match;
         private ZarBot bot;
         private BossInfo boss;
         private bool busy;
 
-        private ScoreBar bossBar;
-        private ScoreBar kamBar;
-        private TextMeshProUGUI floorLabel;
-        private TextMeshProUGUI bossName;
-        private TextMeshProUGUI bossHack;
-        private TextMeshProUGUI message;
-        private TextMeshProUGUI turnInfo;
-        private TextMeshProUGUI burnedInfo;
-        private TextMeshProUGUI keptCaption;
+        private PixelStage stage;
+        private PixelUi.ScoreBar bossBar;
+        private PixelUi.ScoreBar kamBar;
+        private UnityEngine.UI.Image bossPortrait;
+        private PixelText floorLabel;
+        private PixelText bossName;
+        private PixelText bossHack;
+        private PixelText kamSet;
+        private PixelText message;
+        private PixelText turnInfo;
+        private PixelText burnedInfo;
         private UnityEngine.UI.Button rollButton;
         private UnityEngine.UI.Button bankButton;
-        private TextMeshProUGUI rollLabel;
+        private PixelText rollLabel;
         private GameObject overlay;
-        private TextMeshProUGUI overlayTitle;
-        private TextMeshProUGUI overlayText;
+        private PixelText overlayTitle;
+        private PixelText overlayText;
 
         public DiceMatch Match => match;
         public bool Busy => busy;
@@ -59,13 +61,12 @@ namespace ErlikMasasi.Game
 
         private void Awake()
         {
+            Sfx.Init(gameObject);
+            if (FindAnyObjectByType<AudioListener>() == null) gameObject.AddComponent<AudioListener>();
             BuildUi();
         }
 
-        private void Start()
-        {
-            NewMatch();
-        }
+        private void Start() => NewMatch();
 
         public void NewMatch()
         {
@@ -76,16 +77,19 @@ namespace ErlikMasasi.Game
             int matchSeed = seed != 0 ? seed : Environment.TickCount;
             boss = SampleContent.Bosses[floor - 1];
             int target = KatBeyiHileleri.TargetForFloor(Mathf.Min(floor, 9), boss: true);
-            match = DiceMatch.Create(matchSeed, target, new[] { KatBeyiHileleri.ForFloor(floor) });
+            match = DiceMatch.Create(matchSeed, target, new[] { KatBeyiHileleri.ForFloor(floor) },
+                rakipSet: ZarKatalogu.Set(boss.DiceIds.ToArray()));
             bot = new ZarBot();
 
-            floorLabel.text = floor <= 9 ? $"KAT {floor} / 9  ·  {boss.Theme.ToUpperInvariant()}" : "ERLİK'İN SARAYI";
-            bossName.text = boss.Name.ToUpperInvariant();
-            bossHack.text = boss.Hack ?? "";
+            floorLabel.Text = floor <= 9 ? $"KAT {floor}/9 - {Upper(boss.Theme)}" : "ERLİK'İN SARAYI";
+            bossName.Text = Upper(boss.Name);
+            bossHack.Text = boss.Hack ?? "";
+            SetPortrait(bossPortrait, PortraitIds[floor - 1]);
+            kamSet.Text = "Zar setin: " + DescribeSet(match.Set(Side.Kam));
             overlay.SetActive(false);
 
-            foreach (DieView die in dice) die.Hide();
-            SetMessage("Sıra sende. Zar at.", Theme.Ink);
+            foreach (PixelDie die in dice) die.Hide();
+            SetMessage("Sıra sende. Zar at!", Theme.Ink);
             RefreshAll();
         }
 
@@ -118,7 +122,7 @@ namespace ErlikMasasi.Game
 
             if (selection.Contains(index)) selection.Remove(index);
             else selection.Add(index);
-            StartCoroutine(dice[index].Pop(1.08f, 0.1f));
+            Sfx.Play(Sfx.Click);
             RefreshAll();
         }
 
@@ -126,9 +130,11 @@ namespace ErlikMasasi.Game
         {
             if (!PlayerCanAct) return;
 
+            bool hot = false;
             if (match.Phase == MatchPhase.NeedKeep)
             {
                 if (SelectionScore() <= 0) return;
+                hot = selection.Count >= match.DiceLeft;
                 match.Keep(selection.ToArray());
                 selection.Clear();
             }
@@ -137,7 +143,7 @@ namespace ErlikMasasi.Game
                 return;
             }
 
-            StartCoroutine(PlayerRoll());
+            StartCoroutine(PlayerRoll(hot));
         }
 
         public void OnBankPressed()
@@ -149,7 +155,8 @@ namespace ErlikMasasi.Game
             int points = match.TurnPoints;
             match.Bank();
 
-            foreach (DieView die in dice) die.Hide();
+            Sfx.Play(Sfx.Coin);
+            foreach (PixelDie die in dice) die.Hide();
             SetMessage($"{points} puan kasada.", Theme.Teal);
             RefreshAll();
             StartCoroutine(AfterTurn(0.8f));
@@ -157,26 +164,34 @@ namespace ErlikMasasi.Game
 
         // ---------------------------------------------------------------- Akış
 
-        private IEnumerator PlayerRoll()
+        private IEnumerator PlayerRoll(bool hotDice)
         {
             busy = true;
             RefreshAll();
 
+            if (hotDice)
+            {
+                Sfx.Play(Sfx.Hot);
+                SetMessage("Sıcak zar! 6 zar yeniden.", Theme.Gold);
+                yield return new WaitForSeconds(0.5f);
+            }
+
             int atRisk = match.TurnPoints;
             bool bust = match.Roll();
-            yield return AnimateRoll(match.LastRollValues, bust ? -1 : match.DarkDieIndex, bust ? new HashSet<int>() : match.BurnedFaces());
+            yield return AnimateRoll(bust ? -1 : match.DarkDieIndex, bust ? new HashSet<int>() : match.BurnedFaces());
 
             if (bust)
             {
+                Sfx.Play(Sfx.Bust);
                 SetMessage(atRisk > 0 ? $"Battın! {atRisk} puan gitti." : "Battın! Puanlı zar yok.", Theme.Accent);
-                yield return Shake(message.rectTransform);
+                yield return Shake();
                 busy = false;
                 RefreshAll();
-                yield return AfterTurn(1.4f);
+                yield return AfterTurn(1.3f);
                 yield break;
             }
 
-            SetMessage(match.DarkDieIndex >= 0 ? "Puanlı zarları seç. Karanlıktaki zarı göremiyorsun." : "Puanlı zarları seç.", Theme.Ink);
+            SetMessage(match.DarkDieIndex >= 0 ? "Puanlı zarları seç. Biri karanlıkta!" : "Puanlı zarları seç.", Theme.Ink);
             busy = false;
             RefreshAll();
         }
@@ -200,10 +215,11 @@ namespace ErlikMasasi.Game
         private IEnumerator BotTurn()
         {
             busy = true;
-            foreach (DieView die in dice) die.Hide();
-            SetMessage($"{boss.Name} oynuyor…", Theme.Muted);
+            foreach (PixelDie die in dice) die.Hide();
+            Sfx.Play(Sfx.Drum, 0.9f);
+            SetMessage($"{boss.Name} zarlarını sallıyor…", Theme.Muted);
             RefreshAll();
-            yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSeconds(0.55f);
 
             int guard = 0;
             while (match.Current == Side.Rakip && match.Winner == null && guard++ < 60)
@@ -212,10 +228,19 @@ namespace ErlikMasasi.Game
                 {
                     int[] keep = bot.ChooseKeep(match);
                     foreach (int i in keep) dice[i].SetSelected(true);
+                    Sfx.Play(Sfx.Click, 0.7f);
                     yield return new WaitForSeconds(botStepDelay);
+
+                    bool hot = keep.Length >= match.DiceLeft;
                     match.Keep(keep);
+                    if (hot || match.DiceLeft == DiceMatch.DiceCount && keep.Length > 0 && match.CurrentRoll.Length > 0)
+                    {
+                        Sfx.Play(Sfx.Hot, 0.8f);
+                        SetMessage($"{boss.Name} sıcak zar yakaladı!", Theme.Gold);
+                    }
+                    ShowRemainingDice();
                     RefreshAll();
-                    yield return new WaitForSeconds(0.35f);
+                    yield return new WaitForSeconds(0.3f);
                     continue;
                 }
 
@@ -223,7 +248,8 @@ namespace ErlikMasasi.Game
                 {
                     int points = match.TurnPoints;
                     match.Bank();
-                    foreach (DieView die in dice) die.Hide();
+                    Sfx.Play(Sfx.Coin);
+                    foreach (PixelDie die in dice) die.Hide();
                     SetMessage($"{boss.Name} {points} puanı bastı.", Theme.Gold);
                     RefreshAll();
                     yield return new WaitForSeconds(1.1f);
@@ -233,26 +259,33 @@ namespace ErlikMasasi.Game
                 int atRisk = match.TurnPoints;
                 int historyBefore = match.History.Count;
                 bool bust = match.Roll();
-                yield return AnimateRoll(match.LastRollValues, -1, new HashSet<int>());
+                yield return AnimateRoll(-1, new HashSet<int>());
 
                 if (bust)
                 {
                     TurnRecord record = match.History.Count > historyBefore ? match.History[match.History.Count - 1] : null;
                     if (record != null && record.Outcome == TurnOutcome.BustSaved)
-                        SetMessage($"{boss.Name} battı ama demir zırhı {atRisk} puanı korudu!", Theme.Gold);
+                    {
+                        Sfx.Play(Sfx.Magic);
+                        SetMessage($"{boss.Name} battı ama zırhı {atRisk} puanı korudu!", Theme.Gold);
+                    }
                     else
+                    {
+                        Sfx.Play(Sfx.Bust, 0.8f);
                         SetMessage(atRisk > 0 ? $"{boss.Name} battı! {atRisk} puan gitti." : $"{boss.Name} battı!", Theme.Teal);
+                    }
                     RefreshAll();
                     yield return new WaitForSeconds(1.4f);
                     break;
                 }
 
+                SetMessage($"{boss.Name} düşünüyor…", Theme.Muted);
                 RefreshAll();
-                yield return new WaitForSeconds(0.3f);
+                yield return new WaitForSeconds(0.25f);
             }
 
             busy = false;
-            foreach (DieView die in dice) die.Hide();
+            foreach (PixelDie die in dice) die.Hide();
 
             if (match.Winner != null)
             {
@@ -260,36 +293,61 @@ namespace ErlikMasasi.Game
                 yield break;
             }
 
-            SetMessage("Sıra sende. Zar at.", Theme.Ink);
+            SetMessage("Sıra sende. Zar at!", Theme.Ink);
             RefreshAll();
         }
 
-        private IEnumerator AnimateRoll(int[] values, int darkIndex, ICollection<int> burned)
+        private IEnumerator AnimateRoll(int darkIndex, ICollection<int> burned)
         {
+            int[] values = match.LastRollValues;
+            DieDef[] defs = match.LastRollDice;
+            int x0 = DiceStartX(values.Length);
+
             for (int i = 0; i < dice.Length; i++)
             {
                 if (i >= values.Length) dice[i].Hide();
             }
 
-            float stagger = 0.05f;
+            Sfx.Play(Sfx.Rattle);
+            const float stagger = 0.05f;
             for (int i = 0; i < values.Length; i++)
             {
-                StartCoroutine(dice[i].RollTo(values[i], i == darkIndex, burned.Contains(values[i]), rollDuration, i * stagger));
+                PixelUi.Place((RectTransform)dice[i].transform, x0 + i * DieStep, DiceY, PixelArt.DieSize, PixelArt.DieSize + 5);
+                DieDef def = i < defs.Length ? defs[i] : ZarKatalogu.Kemik;
+                StartCoroutine(dice[i].Tumble(def, values[i], i == darkIndex, burned.Contains(values[i]), rollDuration, i * stagger));
             }
-            yield return new WaitForSeconds(rollDuration + stagger * values.Length + 0.2f);
+            yield return new WaitForSeconds(rollDuration + stagger * values.Length + 0.15f);
         }
 
-        private IEnumerator Shake(RectTransform target)
+        private void ShowRemainingDice()
         {
-            Vector2 origin = target.anchoredPosition;
-            float t = 0;
-            while (t < 0.35f)
+            int x0 = DiceStartX(match.CurrentRoll.Length);
+            for (int i = 0; i < dice.Length; i++)
             {
-                t += Time.deltaTime;
-                target.anchoredPosition = origin + new Vector2(Mathf.Sin(t * 70f) * 14f * (1 - t / 0.35f), 0);
-                yield return null;
+                if (i < match.CurrentRoll.Length)
+                {
+                    PixelUi.Place((RectTransform)dice[i].transform, x0 + i * DieStep, DiceY, PixelArt.DieSize, PixelArt.DieSize + 5);
+                    dice[i].Show(match.CurrentDice[i], match.CurrentRoll[i]);
+                }
+                else
+                {
+                    dice[i].Hide();
+                }
             }
-            target.anchoredPosition = origin;
+        }
+
+        private static int DiceStartX(int count) => PixelStage.ViewW / 2 - (count * DieStep - (DieStep - PixelArt.DieSize)) / 2;
+
+        private IEnumerator Shake()
+        {
+            RectTransform root = stage.Root;
+            int[] offsets = { 3, -3, 2, -2, 1, -1, 0 };
+            foreach (int dx in offsets)
+            {
+                root.anchoredPosition = new Vector2(dx, 0);
+                yield return new WaitForSeconds(0.035f);
+            }
+            root.anchoredPosition = Vector2.zero;
         }
 
         // ---------------------------------------------------------------- Görünüm
@@ -304,48 +362,30 @@ namespace ErlikMasasi.Game
         {
             if (match == null) return;
 
-            bossBar.Set(match.Score(Side.Rakip), match.Target, match.Current == Side.Rakip && match.Winner == null);
-            kamBar.Set(match.Score(Side.Kam), match.Target, match.Current == Side.Kam && match.Winner == null);
-
-            bool showRoll = match.CurrentRoll.Length > 0 && !busy || match.Current == Side.Rakip && match.CurrentRoll.Length > 0;
-            if (showRoll && match.Winner == null)
-            {
-                HashSet<int> burned = match.BurnedFaces();
-                for (int i = 0; i < dice.Length; i++)
-                {
-                    if (i < match.CurrentRoll.Length)
-                    {
-                        bool isDark = match.Current == Side.Kam && i == match.DarkDieIndex;
-                        dice[i].Show(match.CurrentRoll[i], isDark, burned.Contains(match.CurrentRoll[i]));
-                        dice[i].SetSelected(match.Current == Side.Kam && selection.Contains(i));
-                    }
-                    else
-                    {
-                        dice[i].Hide();
-                    }
-                }
-            }
+            bool kamTurn = match.Current == Side.Kam && match.Winner == null;
+            bossBar.Set(match.Score(Side.Rakip), match.Target, !kamTurn && match.Winner == null);
+            kamBar.Set(match.Score(Side.Kam), match.Target, kamTurn);
 
             bool playerKeeping = PlayerCanAct && match.Phase == MatchPhase.NeedKeep;
-            foreach (DieView die in dice) die.SetInteractable(playerKeeping);
-
-            IReadOnlyList<int> kept = match.KeptThisTurn;
-            for (int i = 0; i < keptDice.Length; i++)
+            if (playerKeeping)
             {
-                if (i < kept.Count) keptDice[i].Show(kept[i]);
-                else keptDice[i].Hide();
+                HashSet<int> burned = match.BurnedFaces();
+                for (int i = 0; i < match.CurrentRoll.Length; i++)
+                {
+                    dice[i].Show(match.CurrentDice[i], match.CurrentRoll[i], i == match.DarkDieIndex, burned.Contains(match.CurrentRoll[i]), selection.Contains(i));
+                }
             }
-            keptCaption.gameObject.SetActive(kept.Count > 0);
+            foreach (PixelDie die in dice) die.SetInteractable(playerKeeping);
 
             int preview = playerKeeping ? SelectionScore() : FarkleScoring.Invalid;
-            string who = match.Current == Side.Kam ? "Tur puanın" : $"{boss.Name} tur puanı";
-            string selectionText = !playerKeeping || selection.Count == 0 ? ""
-                : preview > 0 ? $"   <color=#3fb8a0>+{preview} seçili</color>"
-                : "   <color=#e85a66>seçim puan yapmıyor</color>";
-            turnInfo.text = $"{who}: <b>{match.TurnPoints}</b>{selectionText}";
+            string who = match.Current == Side.Kam ? "Tur puanın" : $"{boss.Name}";
+            string kept = match.KeptThisTurn.Count > 0 ? "\nAyrılan: " + string.Join(" ", match.KeptThisTurn.Select(v => v == 0 ? "J" : v.ToString())) : "";
+            string pick = !playerKeeping || selection.Count == 0 ? "" : preview > 0 ? $"   +{preview}" : "   (puan yok)";
+            turnInfo.Text = $"{who}: {match.TurnPoints}{pick}{kept}";
+            turnInfo.color = playerKeeping && selection.Count > 0 && preview <= 0 ? Theme.Accent : Theme.Ink;
 
             HashSet<int> burnedNow = match.BurnedFaces();
-            burnedInfo.text = burnedNow.Count > 0 && match.Current == Side.Kam ? $"Yanan yüz: {string.Join(", ", burnedNow)} (puan yazmaz)" : "";
+            burnedInfo.Text = burnedNow.Count > 0 && match.Current == Side.Kam ? $"Yanan yüz: {string.Join(", ", burnedNow)}" : "";
 
             bool canRoll = PlayerCanAct && (match.Phase == MatchPhase.NeedRoll || match.Phase == MatchPhase.NeedKeep && preview > 0);
             bool canBank = PlayerCanAct && match.Phase == MatchPhase.NeedKeep && preview > 0;
@@ -353,171 +393,101 @@ namespace ErlikMasasi.Game
             bankButton.interactable = canBank;
 
             int diceAfter = match.DiceLeft - selection.Count;
-            rollLabel.text = match.Phase == MatchPhase.NeedKeep && PlayerCanAct
-                ? (diceAfter <= 0 ? "AYIR · 6 ZAR AT" : $"AYIR · {diceAfter} ZAR AT")
+            rollLabel.Text = match.Phase == MatchPhase.NeedKeep && PlayerCanAct
+                ? (diceAfter <= 0 ? "AYIR, 6 ZAR AT" : $"AYIR, {diceAfter} ZAR AT")
                 : $"AT ({match.DiceLeft} ZAR)";
         }
 
         private void SetMessage(string text, Color color)
         {
-            message.text = text;
+            message.Text = text;
             message.color = color;
         }
 
         private void ShowGameOver()
         {
             bool won = match.Winner == Side.Kam;
+            Sfx.Play(won ? Sfx.Win : Sfx.Lose);
             overlay.SetActive(true);
-            overlayTitle.text = won ? $"{boss.Name} yenildi!" : $"{boss.Name} kazandı";
+            overlayTitle.Text = won ? $"{boss.Name} yenildi!" : $"{boss.Name} kazandı";
             overlayTitle.color = won ? Theme.Teal : Theme.Accent;
-            overlayText.text = won
+            overlayText.Text = won
                 ? $"{match.Score(Side.Kam)} - {match.Score(Side.Rakip)}\nKıl köprüden bir kat aşağı inebilirsin."
                 : $"{match.Score(Side.Kam)} - {match.Score(Side.Rakip)}\nErlik bir canını aldı.";
-            foreach (DieView die in dice) die.Hide();
+            foreach (PixelDie die in dice) die.Hide();
             RefreshAll();
+            message.Text = "";
+            turnInfo.Text = "";
+            burnedInfo.Text = "";
+        }
+
+        private static readonly System.Globalization.CultureInfo Turkish = new System.Globalization.CultureInfo("tr-TR");
+
+        private static string Upper(string text) => text.ToUpper(Turkish);
+
+        private static string DescribeSet(IReadOnlyList<DieDef> set) =>
+            string.Join(", ", set.GroupBy(d => d.Name).Select(g => g.Count() + " " + g.Key));
+
+        private static void SetPortrait(UnityEngine.UI.Image target, string id)
+        {
+            Texture2D tex = Resources.Load<Texture2D>("Art/portre_" + id);
+            bool found = tex != null;
+            target.sprite = PixelArt.Whole(found ? "portre_" + id : "portre_karas");
+            target.color = found ? Color.white : new Color(0.12f, 0.1f, 0.1f);
         }
 
         // ---------------------------------------------------------------- Kurulum
 
         private void BuildUi()
         {
-            UiFactory.EnsureEventSystem();
-            Canvas canvas = UiFactory.CreateCanvas("MasaCanvas");
-            canvas.transform.SetParent(transform, false);
-            Transform root = canvas.transform;
+            stage = PixelStage.Create(transform);
+            Transform root = stage.Root;
 
-            UnityEngine.UI.Image background = UiFactory.Rect("Background", root).gameObject.AddComponent<UnityEngine.UI.Image>();
-            background.color = Theme.Background;
-            background.raycastTarget = false;
-            background.rectTransform.Stretch();
+            PixelUi.Image(root, "Background", PixelArt.Whole("bg_erlik_salonu"), 0, 0, PixelStage.ViewW, PixelStage.ViewH);
 
-            UnityEngine.UI.Image table = UiFactory.Panel("Table", root, Theme.PanelLine);
-            table.rectTransform.Stretch(160, 160, 260, 250);
-            UnityEngine.UI.Image tableFelt = UiFactory.Panel("TableFelt", table.transform, Theme.Felt);
-            tableFelt.rectTransform.Stretch(4, 4, 4, 4);
+            // Kat beyi (sol üst)
+            PixelUi.Panel(root, "BossPanel", 4, 4, 204, 84);
+            PixelUi.Image(root, "BossFrame", PixelArt.Pixel, 8, 8, 66, 66, Theme.Blood);
+            bossPortrait = PixelUi.Image(root, "BossPortrait", null, 9, 9, 64, 64);
+            bossName = PixelUi.Label(root, "BossName", "", 78, 8, 128, 26, Theme.Accent, Align.Left, 2);
+            bossHack = PixelUi.Label(root, "BossHack", "", 78, 32, 126, 36, Theme.Muted);
+            bossBar = PixelUi.Bar(root, "BossScore", 78, 70, 126, Theme.Blood);
 
-            floorLabel = UiFactory.Label("FloorLabel", root, "", 22, Theme.Muted, TextAlignmentOptions.TopLeft);
-            floorLabel.characterSpacing = 8;
-            floorLabel.rectTransform.Place(new Vector2(0, 1), new Vector2(48, -36), new Vector2(700, 40));
+            floorLabel = PixelUi.Label(root, "FloorLabel", "", 260, 6, 216, 13, Theme.Gold, Align.Right);
+            PixelUi.Label(root, "Hint", "1-6: seç   Boşluk: at   Enter: bas", 260, 18, 216, 13, Theme.Muted, Align.Right);
 
-            TextMeshProUGUI hint = UiFactory.Label("Hint", root, "Boşluk: at   ·   Enter: bas   ·   1-6: zar seç", 20, Theme.Muted, TextAlignmentOptions.BottomRight);
-            hint.rectTransform.Place(new Vector2(1, 0), new Vector2(-48, 28), new Vector2(800, 36));
+            // Kam (sol alt)
+            PixelUi.Panel(root, "KamPanel", 4, 182, 204, 84);
+            PixelUi.Image(root, "KamFrame", PixelArt.Pixel, 8, 186, 66, 66, Theme.TealDeep);
+            UnityEngine.UI.Image kamPortrait = PixelUi.Image(root, "KamPortrait", null, 9, 187, 64, 64);
+            SetPortrait(kamPortrait, "kam");
+            PixelUi.Label(root, "KamName", "KAM", 78, 186, 128, 26, Theme.Teal, Align.Left, 2);
+            kamSet = PixelUi.Label(root, "KamSet", "", 78, 212, 126, 26, Theme.Muted);
+            kamBar = PixelUi.Bar(root, "KamScore", 78, 248, 126, Theme.Teal);
 
-            // Kat beyi (üst)
-            bossName = UiFactory.Label("BossName", root, "", 58, Theme.Accent, TextAlignmentOptions.Top, FontStyles.Bold);
-            bossName.characterSpacing = 6;
-            bossName.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(1000, 70));
-            bossHack = UiFactory.Label("BossHack", root, "", 24, Theme.Muted, TextAlignmentOptions.Top);
-            bossHack.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(1100, 64));
-            bossBar = ScoreBar.Create(root, "BossScore", new Vector2(0.5f, 1), new Vector2(0, -170), Theme.Accent);
+            // Masa ortası
+            PixelUi.Image(root, "MessageStrip", PixelArt.Pixel, 120, 120, 240, 15, Theme.Night.WithAlpha(0.7f));
+            message = PixelUi.Label(root, "Message", "", 120, 121, 240, 13, Theme.Ink, Align.Center);
+            for (int i = 0; i < dice.Length; i++) dice[i] = PixelDie.Create(root, i, DiceStartX(6) + i * DieStep, DiceY, OnDieClicked);
+            turnInfo = PixelUi.Label(root, "TurnInfo", "", 212, 184, 142, 24, Theme.Ink, Align.Center);
+            burnedInfo = PixelUi.Label(root, "BurnedInfo", "", 212, 208, 142, 13, Theme.Accent, Align.Center);
 
-            // Zarlar (orta)
-            RectTransform diceRow = UiFactory.Rect("DiceRow", root);
-            float rowWidth = DiceMatch.DiceCount * DieSize + (DiceMatch.DiceCount - 1) * DieGap;
-            diceRow.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 70), new Vector2(rowWidth, DieSize));
-            for (int i = 0; i < dice.Length; i++)
-            {
-                dice[i] = DieView.Create(diceRow, i, DieSize, OnDieClicked);
-                ((RectTransform)dice[i].transform).Place(new Vector2(0, 0.5f), new Vector2(i * (DieSize + DieGap), 0), new Vector2(DieSize, DieSize));
-                dice[i].Hide();
-            }
-
-            message = UiFactory.Label("Message", root, "", 34, Theme.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
-            message.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 215), new Vector2(1400, 50));
-
-            turnInfo = UiFactory.Label("TurnInfo", root, "", 30, Theme.Ink, TextAlignmentOptions.Center);
-            turnInfo.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -70), new Vector2(1400, 44));
-            burnedInfo = UiFactory.Label("BurnedInfo", root, "", 24, Theme.Accent, TextAlignmentOptions.Center);
-            burnedInfo.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -108), new Vector2(1400, 36));
-
-            // Bu tur kenara ayrılanlar
-            keptCaption = UiFactory.Label("KeptCaption", root, "AYRILANLAR", 18, Theme.Muted, TextAlignmentOptions.Center);
-            keptCaption.characterSpacing = 8;
-            keptCaption.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -148), new Vector2(400, 28));
-            RectTransform keptRow = UiFactory.Rect("KeptRow", root);
-            keptRow.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -200), new Vector2(MaxKeptShown * 56, 52));
-            var keptLayout = keptRow.gameObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
-            keptLayout.childAlignment = TextAnchor.MiddleCenter;
-            keptLayout.spacing = 10;
-            keptLayout.childControlWidth = false;
-            keptLayout.childControlHeight = false;
-            keptLayout.childForceExpandWidth = false;
-            keptLayout.childForceExpandHeight = false;
-            for (int i = 0; i < keptDice.Length; i++)
-            {
-                keptDice[i] = DieView.Create(keptRow, i, 46, null);
-                keptDice[i].Hide();
-            }
-
-            // Kam (alt)
-            kamBar = ScoreBar.Create(root, "KamScore", new Vector2(0.5f, 0), new Vector2(0, 150), Theme.Teal);
-            TextMeshProUGUI kamName = UiFactory.Label("KamName", root, "KAM", 40, Theme.Teal, TextAlignmentOptions.Bottom, FontStyles.Bold);
-            kamName.characterSpacing = 10;
-            kamName.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 196), new Vector2(400, 50));
-
-            rollButton = UiFactory.Button("RollButton", root, "AT", Theme.Accent, Theme.Background, out rollLabel);
-            ((RectTransform)rollButton.transform).Place(new Vector2(0.5f, 0), new Vector2(-180, 40), new Vector2(330, 84));
-            rollButton.onClick.AddListener(OnRollPressed);
-
-            bankButton = UiFactory.Button("BankButton", root, "BAS", Theme.Teal, Theme.Background, out _);
-            ((RectTransform)bankButton.transform).Place(new Vector2(0.5f, 0), new Vector2(180, 40), new Vector2(330, 84));
-            bankButton.onClick.AddListener(OnBankPressed);
+            // Düğmeler (sağ alt)
+            PixelUi.Panel(root, "ButtonPanel", 356, 206, 120, 60);
+            rollButton = PixelUi.Button(root, "RollButton", "AT", 360, 210, 112, 24, Theme.Accent, Theme.Night, OnRollPressed, out rollLabel);
+            bankButton = PixelUi.Button(root, "BankButton", "BAS", 360, 238, 112, 24, Theme.Teal, Theme.Night, OnBankPressed, out _);
 
             BuildOverlay(root);
         }
 
         private void BuildOverlay(Transform root)
         {
-            UnityEngine.UI.Image shade = UiFactory.Rect("GameOver", root).gameObject.AddComponent<UnityEngine.UI.Image>();
-            shade.color = Theme.Background.WithAlpha(0.95f);
-            shade.rectTransform.Stretch();
-            overlay = shade.gameObject;
-
-            overlayTitle = UiFactory.Label("Title", shade.transform, "", 80, Theme.Teal, TextAlignmentOptions.Center, FontStyles.Bold);
-            overlayTitle.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(1400, 110));
-            overlayText = UiFactory.Label("Text", shade.transform, "", 32, Theme.Ink, TextAlignmentOptions.Center);
-            overlayText.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(1200, 110));
-
-            UnityEngine.UI.Button again = UiFactory.Button("AgainButton", shade.transform, "YENİ MASA", Theme.Ink, Theme.Background, out _);
-            ((RectTransform)again.transform).Place(new Vector2(0.5f, 0.5f), new Vector2(0, -120), new Vector2(360, 84));
-            again.onClick.AddListener(NewMatch);
+            overlay = PixelUi.Image(root, "GameOver", PixelArt.Pixel, 0, 0, PixelStage.ViewW, PixelStage.ViewH, Theme.Night.WithAlpha(0.97f)).gameObject;
+            overlay.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
+            overlayTitle = PixelUi.Label(overlay.transform, "Title", "", 0, 80, PixelStage.ViewW, 40, Theme.Teal, Align.Center, 3);
+            overlayText = PixelUi.Label(overlay.transform, "Text", "", 60, 126, 360, 30, Theme.Ink, Align.Center);
+            PixelUi.Button(overlay.transform, "AgainButton", "YENİ MASA", 180, 172, 120, 24, Theme.Ink, Theme.Night, NewMatch, out _);
             overlay.SetActive(false);
-        }
-
-        /// <summary>İsim yok; puan / hedef ve ilerleme çubuğu.</summary>
-        private sealed class ScoreBar
-        {
-            private TextMeshProUGUI label;
-            private RectTransform fill;
-            private UnityEngine.UI.Image frame;
-            private Color color;
-
-            public static ScoreBar Create(Transform parent, string name, Vector2 anchor, Vector2 position, Color color)
-            {
-                var bar = new ScoreBar { color = color };
-                bar.frame = UiFactory.Panel(name, parent, Theme.PanelLine);
-                bar.frame.rectTransform.Place(anchor, position, new Vector2(760, 40));
-
-                UnityEngine.UI.Image fillImage = UiFactory.Panel("Fill", bar.frame.transform, color.WithAlpha(0.85f));
-                bar.fill = fillImage.rectTransform;
-                bar.fill.anchorMin = Vector2.zero;
-                bar.fill.anchorMax = new Vector2(0, 1);
-                bar.fill.offsetMin = new Vector2(4, 4);
-                bar.fill.offsetMax = new Vector2(-4, -4);
-
-                bar.label = UiFactory.Label("Score", bar.frame.transform, "", 24, Theme.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
-                bar.label.rectTransform.Stretch();
-                return bar;
-            }
-
-            public void Set(int score, int target, bool active)
-            {
-                float ratio = Mathf.Clamp01(score / (float)target);
-                fill.anchorMax = new Vector2(ratio, 1);
-                fill.gameObject.SetActive(ratio * 760f >= 24f);
-                label.text = $"{score} / {target}";
-                frame.color = active ? Color.Lerp(Theme.PanelLine, color, 0.35f) : Theme.PanelLine;
-            }
         }
     }
 }

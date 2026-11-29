@@ -1,0 +1,111 @@
+using System.Collections.Generic;
+using ErlikMasasi.Game.UI;
+using ErlikMasasi.Zar;
+using UnityEngine;
+
+namespace ErlikMasasi.Game.Pixel
+{
+    /// <summary>Resources/Art sayfalarından sprite keser; panel ve çubuk gibi basit parçaları paletle kodda çizer.</summary>
+    public static class PixelArt
+    {
+        public const int DieSize = 32;
+        public const int JokerFrame = 0;
+        public const int FirstTumbleFrame = 7;
+        public const int TumbleFrames = 4;
+
+        private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+        private static readonly Dictionary<string, Texture2D> Sheets = new Dictionary<string, Texture2D>();
+
+        // Zar kaplamaları (dice_N.png): 0 kemik, 1 kum, 2 kızıl, 3 yeşil, 4 kara, 5 bal, 6 gök, 7 altın, 8 mor.
+        private static readonly Dictionary<string, int> Skins = new Dictionary<string, int>
+        {
+            { "kemik", 0 }, { "fisilti", 1 }, { "cift_ruh", 2 }, { "cukur", 4 }, { "uc_goz", 2 }, { "balcik", 5 },
+            { "tek_tamga", 3 }, { "ulgen", 6 }, { "kara", 4 }, { "kut", 7 }, { "iye", 8 }, { "demir", 8 }, { "kormos", 4 },
+        };
+
+        public static Texture2D Sheet(string name)
+        {
+            if (!Sheets.TryGetValue(name, out Texture2D tex) || tex == null)
+            {
+                tex = Resources.Load<Texture2D>("Art/" + name);
+                if (tex == null) Debug.LogError("Eksik görsel: Resources/Art/" + name);
+                Sheets[name] = tex;
+            }
+            return tex;
+        }
+
+        /// <summary>Sol üst köşe koordinatlarıyla kesim.</summary>
+        private static Sprite Cut(string sheet, int x, int y, int w, int h, int border = 0)
+        {
+            string key = sheet + ":" + x + "," + y + "," + w + "," + h;
+            if (Cache.TryGetValue(key, out Sprite sprite) && sprite != null) return sprite;
+            Texture2D tex = Sheet(sheet);
+            sprite = Sprite.Create(tex, new Rect(x, tex.height - y - h, w, h), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, Vector4.one * border);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        public static Sprite Whole(string sheet)
+        {
+            Texture2D tex = Sheet(sheet);
+            return Cut(sheet, 0, 0, tex.width, tex.height);
+        }
+
+        public static int SkinOf(DieDef die) => die != null && Skins.TryGetValue(die.Id, out int skin) ? skin : 0;
+
+        /// <summary>frame: 0 joker, 1-6 yüz, 7-10 yuvarlanma karesi.</summary>
+        public static Sprite Die(int skin, int frame) => Cut("dice_" + skin, frame * DieSize, 0, DieSize, DieSize);
+
+        public static Sprite Die(DieDef die, int value) => Die(SkinOf(die), value);
+
+        // ------------------------------------------------------------ kodla çizilen parçalar
+
+        /// <summary>Düz renk 1 piksel (çubuk ve şerit için).</summary>
+        public static Sprite Pixel => Generated("pixel", 1, 1, 0, (x, y) => Color.white);
+
+        /// <summary>9-dilimli taş panel: 1 px gece konturu, 1 px açık iç kenar, koyu taş iç.</summary>
+        public static Sprite Panel => Generated("panel", 12, 12, 3, (x, y) =>
+        {
+            bool outer = x == 0 || y == 0 || x == 11 || y == 11;
+            bool corner = (x == 0 || x == 11) && (y == 0 || y == 11);
+            if (corner) return Color.clear;
+            if (outer) return Theme.Night;
+            bool highlight = x == 1 || y == 10;
+            bool lowlight = x == 10 || y == 1;
+            return highlight ? Theme.PanelLine : lowlight ? Theme.Night : Theme.Panel;
+        });
+
+        /// <summary>9-dilimli düğme: beyaz tabanlı (renk Image.color ile verilir), alt kenarı koyu.</summary>
+        public static Sprite Button => Generated("button", 12, 12, 4, (x, y) =>
+        {
+            bool corner = (x == 0 || x == 11) && (y == 0 || y == 11);
+            if (corner) return Color.clear;
+            if (x == 0 || x == 11 || y == 11) return new Color(0.05f, 0.04f, 0.04f);
+            if (y <= 2) return new Color(0.05f, 0.04f, 0.04f);
+            if (y == 3) return new Color(0.55f, 0.55f, 0.55f);
+            if (y == 10) return new Color(1f, 1f, 1f);
+            return new Color(0.85f, 0.85f, 0.85f);
+        });
+
+        private static Sprite Generated(string key, int w, int h, int border, System.Func<int, int, Color> paint)
+        {
+            if (Cache.TryGetValue("gen:" + key, out Sprite cached) && cached != null) return cached;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                name = "gen_" + key,
+                hideFlags = HideFlags.DontSave,
+            };
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    tex.SetPixel(x, y, paint(x, y));
+            tex.Apply(false, true);
+
+            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, Vector4.one * border);
+            Cache["gen:" + key] = sprite;
+            return sprite;
+        }
+    }
+}

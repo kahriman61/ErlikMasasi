@@ -5,7 +5,11 @@ namespace ErlikMasasi.Game.UI
     /// <summary>Yeraltı paleti (brifle aynı): kemik, mürekkep, kan kırmızısı, turkuaz.</summary>
     public static class Theme
     {
+        public static readonly Color Night = Hex(0x0d0b0a);
         public static readonly Color Background = Hex(0x141110);
+        public static readonly Color Blood = Hex(0xa3192a);
+        public static readonly Color TealDeep = Hex(0x1f7f6d);
+        public static readonly Color Iron = Hex(0x5f574f);
         public static readonly Color Panel = Hex(0x1b1716);
         public static readonly Color PanelLine = Hex(0x353029);
         public static readonly Color Felt = Hex(0x2a1a19);

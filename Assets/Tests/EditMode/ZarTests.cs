@@ -15,9 +15,15 @@ namespace ErlikMasasi.Tests
         [TestCase(new[] { 6, 6, 6, 6, 6 }, 2400)]
         [TestCase(new[] { 3, 3, 3, 3, 3, 3 }, 2400)]
         [TestCase(new[] { 1, 2, 3, 4, 5, 6 }, 1500)]
-        [TestCase(new[] { 2, 2, 4, 4, 6, 6 }, 1500)]
-        [TestCase(new[] { 2, 2, 2, 6, 6, 6 }, 2500)]
+        [TestCase(new[] { 1, 2, 3, 4, 5 }, 500)]
+        [TestCase(new[] { 2, 3, 4, 5, 6 }, 750)]
+        [TestCase(new[] { 1, 2, 3, 4, 5, 5 }, 550)]
+        [TestCase(new[] { 2, 2, 2, 6, 6, 6 }, 800)]
         [TestCase(new[] { 3, 3, 3, 1, 5 }, 450)]
+        [TestCase(new[] { 0, 1, 1 }, 1000)]
+        [TestCase(new[] { 0, 0, 4 }, 400)]
+        [TestCase(new[] { 0, 2, 3, 4, 5 }, 750)]
+        [TestCase(new[] { 0, 1 }, FarkleScoring.Invalid)]
         public void Score_MatchesRules(int[] dice, int expected)
         {
             Assert.AreEqual(expected, FarkleScoring.Score(dice));
@@ -26,7 +32,9 @@ namespace ErlikMasasi.Tests
         [TestCase(new[] { 2 })]
         [TestCase(new[] { 1, 3 })]
         [TestCase(new[] { 4, 4 })]
-        [TestCase(new[] { 1, 2, 3, 4, 5 })]
+        [TestCase(new[] { 2, 2, 4, 4, 6, 6 })]
+        [TestCase(new[] { 0 })]
+        [TestCase(new[] { 1, 2, 3, 4 })]
         public void Score_RejectsNonScoringDice(int[] dice)
         {
             Assert.AreEqual(FarkleScoring.Invalid, FarkleScoring.Score(dice));
@@ -40,10 +48,59 @@ namespace ErlikMasasi.Tests
         }
 
         [Test]
+        public void WeightedDice_FollowTheirWeights()
+        {
+            var rng = new Common.GameRandom(9);
+            DieDef demir = ZarKatalogu.ById("demir");
+            DieDef iye = ZarKatalogu.ById("iye");
+            DieDef ulgen = ZarKatalogu.ById("ulgen");
+
+            Assert.IsTrue(Enumerable.Range(0, 200).All(_ => demir.Roll(rng) == 3), "Demir Zar daima 3");
+            Assert.IsTrue(Enumerable.Range(0, 300).Any(_ => iye.Roll(rng) == FarkleScoring.Joker), "İye Zarı joker getirir");
+            Assert.IsFalse(Enumerable.Range(0, 300).Any(_ => iye.Roll(rng) == 1), "İye Zarı'nda 1 yüzü jokerdir");
+
+            int ones = Enumerable.Range(0, 3000).Count(_ => ulgen.Roll(rng) == 1);
+            Assert.That(ones / 3000f, Is.InRange(0.37f, 0.52f), "Ülgen Zarı 1'e 8/18 ≈ %44 oturur");
+        }
+
+        [Test]
+        public void SetRules_LimitRestrictedDice()
+        {
+            Assert.IsTrue(ZarKatalogu.IsValidSet(ZarKatalogu.Set("iye", "iye", "kemik", "kemik", "kemik", "kemik")));
+            Assert.IsFalse(ZarKatalogu.IsValidSet(ZarKatalogu.Set("iye", "iye", "iye", "kemik", "kemik", "kemik")));
+            Assert.IsFalse(ZarKatalogu.IsValidSet(ZarKatalogu.Set("kemik", "kemik")));
+        }
+
+        [Test]
+        public void Match_UsesEachSidesOwnDice()
+        {
+            var demirSet = ZarKatalogu.Set("demir", "demir", "kemik", "kemik", "kemik", "kemik");
+            DiceMatch match = DiceMatch.Create(3, 9000, kamSet: demirSet);
+            match.Roll();
+            Assert.AreEqual(3, match.LastRollValues[0]);
+            Assert.AreEqual(3, match.LastRollValues[1]);
+            Assert.AreEqual("demir", match.LastRollDice[0].Id);
+            Assert.AreEqual("kemik", match.LastRollDice[5].Id);
+        }
+
+        [Test]
+        public void Keep_RemovesThoseExactDiceFromHand()
+        {
+            var set = ZarKatalogu.Set("demir", "kemik", "kemik", "kemik", "kemik", "kemik");
+            DiceMatch match = DiceMatch.Create(3, 9000, kamSet: set);
+            match.Roll(3, 1, 2, 4, 6, 6);
+            match.Keep(1);
+            Assert.AreEqual(5, match.DiceLeft);
+            Assert.AreEqual("demir", match.CurrentDice[0].Id);
+            Assert.AreEqual(5, match.CurrentDice.Length);
+        }
+
+        [Test]
         public void NoScoringDice_IsBust()
         {
             Assert.IsFalse(FarkleScoring.HasAnyScore(new[] { 2, 3, 4, 6, 2, 3 }));
             Assert.IsTrue(FarkleScoring.HasAnyScore(new[] { 2, 3, 4, 6, 2, 5 }));
+            Assert.IsTrue(FarkleScoring.HasAnyScore(new[] { 2, 0, 2, 6, 3, 4 }), "Joker iki 2 ile üçlü yapar");
         }
 
         [Test]

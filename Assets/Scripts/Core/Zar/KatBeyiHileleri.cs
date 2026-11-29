@@ -41,7 +41,7 @@ namespace ErlikMasasi.Zar
             if (echo == 0) return roll;
 
             int[] result = (int[])roll.Clone();
-            int target = Array.FindIndex(result, d => d != 1 && d != 5 && result.Count(x => x == d) < 3);
+            int target = Array.FindIndex(result, d => d != FarkleScoring.Joker && d != 1 && d != 5 && result.Count(x => x == d) < 3);
             if (target >= 0) result[target] = echo;
             return result;
         }
@@ -64,9 +64,10 @@ namespace ErlikMasasi.Zar
         {
             if (mover != Side.Kam) return;
             burnedFace = 0;
-            if (!banked || keptThisTurn.Count == 0) return;
+            if (!banked || keptThisTurn.All(d => d == FarkleScoring.Joker)) return;
 
             burnedFace = keptThisTurn
+                .Where(d => d != FarkleScoring.Joker)
                 .GroupBy(d => d)
                 .OrderByDescending(g => g.Count())
                 .ThenBy(g => g.Key == 1 ? 0 : g.Key == 5 ? 1 : 2)
@@ -131,7 +132,7 @@ namespace ErlikMasasi.Zar
             var burned = match.BurnedFaces();
             int[] result = (int[])roll.Clone();
 
-            int worst = Array.FindIndex(result, d => d != 1 && d != 5 && result.Count(x => x == d) < 3);
+            int worst = Array.FindIndex(result, d => d != FarkleScoring.Joker && d != 1 && d != 5 && result.Count(x => x == d) < 3);
             if (worst >= 0) result[worst] = rng.RollDie();
 
             if (!rescueUsedThisTurn && !FarkleScoring.HasAnyScore(result, burned))
@@ -186,7 +187,7 @@ namespace ErlikMasasi.Zar
 
             if (!WeakenedBySaci && firstRollOfTurn && (heldDie == 1 || heldDie == 5))
             {
-                int replace = Array.FindIndex(kept, d => d != 1 && d != 5 && kept.Count(x => x == d) < 3);
+                int replace = Array.FindIndex(kept, d => d != FarkleScoring.Joker && d != 1 && d != 5 && kept.Count(x => x == d) < 3);
                 if (replace >= 0) kept[replace] = heldDie;
             }
 
