@@ -88,6 +88,38 @@ namespace ErlikMasasi.Game.Pixel
             return new Color(0.85f, 0.85f, 0.85f);
         });
 
+        /// <summary>
+        /// 9-dilimli yarı saydam plaka: gece konturu, renkli ince çizgi, köşelerde altın tamga çivileri.
+        /// Arka plan içinden hafifçe görünür, böylece paneller sahneyle kavga etmez.
+        /// </summary>
+        public static Sprite BoneFrame(Color line) => Generated("bone" + ColorUtility.ToHtmlStringRGB(line), 16, 16, 5, (x, y) =>
+        {
+            int d = Mathf.Min(Mathf.Min(x, y), Mathf.Min(15 - x, 15 - y));
+            int cx = x < 8 ? x : 15 - x;
+            int cy = y < 8 ? y : 15 - y;
+            if (cx == 0 && cy == 0) return Color.clear;
+            // Köşe çivisi: 3x3 elmas, ortası kemik.
+            int stud = Mathf.Abs(cx - 2) + Mathf.Abs(cy - 2);
+            if (stud == 0) return Theme.DieFace;
+            if (stud == 1) return Theme.Gold;
+            if (stud == 2 && cx <= 4 && cy <= 4) return Theme.Night;
+            if (d == 0) return Theme.Night;
+            if (d == 1) return line;
+            if (d == 2) return Theme.Night;
+            return Theme.Background.WithAlpha(0.82f);
+        });
+
+        /// <summary>Kenar karartması: 96x54, sahneye 5 katla gerilir; alfa kademeli (piksel sanatı bantları).</summary>
+        public static Sprite Vignette => Generated("vignette", 96, 54, 0, (x, y) =>
+        {
+            float dx = (x + 0.5f) / 96f * 2f - 1f;
+            float dy = (y + 0.5f) / 54f * 2f - 1f;
+            float r = Mathf.Sqrt(dx * dx * 0.85f + dy * dy * 1.15f);
+            float a = Mathf.Clamp01((r - 0.62f) / 0.6f);
+            a = Mathf.Round(a * a * 6f) / 6f * 0.85f;
+            return Theme.Night.WithAlpha(a);
+        });
+
         /// <summary>Dolu eşkenar dörtgen (beyaz; renk Image.color ile).</summary>
         public static Sprite Diamond(int size) => Generated("diamond" + size, size, size, 0, (x, y) =>
         {

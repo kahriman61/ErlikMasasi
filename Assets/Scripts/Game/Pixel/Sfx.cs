@@ -3,7 +3,11 @@ using UnityEngine;
 
 namespace ErlikMasasi.Game.Pixel
 {
-    /// <summary>Kod ile sentezlenen retro ses efektleri (Zar Hanı'ndan); ses dosyası gerekmez.</summary>
+    /// <summary>
+    /// Oyun sesleri. Önce Resources/Audio altındaki kayıtlı (CC0) sesler yüklenir: "ad.ogg" ya da çeşitleme için
+    /// "ad_1.ogg", "ad_2.ogg"…; bulunamayan her ses için kodla sentezlenen retro yedek çalar.
+    /// "ambiyans" dosyası varsa sürekli dönen ortam sesi olarak çalar. Kaynaklar: Assets/Resources/Audio/KAYNAKLAR.md
+    /// </summary>
     public static class Sfx
     {
         private const int Rate = 22050;
@@ -20,7 +24,13 @@ namespace ErlikMasasi.Game.Pixel
         public static AudioClip Drum;
 
         private static AudioSource source;
+        private static AudioSource ambience;
         private static readonly System.Random Rng = new System.Random(7);
+        private static readonly System.Collections.Generic.Dictionary<AudioClip, AudioClip[]> Variants =
+            new System.Collections.Generic.Dictionary<AudioClip, AudioClip[]>();
+
+        /// <summary>Ortam sesinin seviyesi (0-1).</summary>
+        public const float AmbienceVolume = 0.35f;
 
         public static void Init(GameObject host)
         {
@@ -29,6 +39,7 @@ namespace ErlikMasasi.Game.Pixel
             if (source == null) source = host.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 0f;
+            StartAmbience(host);
             if (Click != null) return;
 
             Click = Make("click", 0.04f, t => Square(900, t) * Fade(t, 0.04f) * 0.25f);
@@ -46,11 +57,56 @@ namespace ErlikMasasi.Game.Pixel
             Lose = Make("lose", 0.9f, t => Square(Arpeggio(t, 0.2f, 392, 349, 311, 233), t) * Fade(t, 0.9f) * 0.28f);
             // Şaman davulu: alçak, hızla sönen bir vuruş.
             Drum = Make("drum", 0.35f, t => (Mathf.Sin(2 * Mathf.PI * (90f - 60f * t) * t) * 0.8f + Noise() * 0.15f) * Mathf.Exp(-t * 11f) * 0.6f);
+
+            Click = Recorded("tik", Click);
+            Clack = Recorded("zar_carpma", Clack);
+            Rattle = Recorded("zar_sallama", Rattle);
+            Coin = Recorded("kut", Coin);
+            Bust = Recorded("batma", Bust);
+            Magic = Recorded("buyu", Magic);
+            Hot = Recorded("sicak_zar", Hot);
+            Win = Recorded("kazanma", Win);
+            Lose = Recorded("kaybetme", Lose);
+            Drum = Recorded("davul", Drum);
         }
 
+        /// <summary>Sesi çalar; kayıtlı çeşitlemeleri varsa her seferinde birini rastgele seçer.</summary>
         public static void Play(AudioClip clip, float volume = 1f)
         {
-            if (source != null && clip != null) source.PlayOneShot(clip, volume);
+            if (source == null || clip == null) return;
+            if (Variants.TryGetValue(clip, out AudioClip[] options)) clip = options[Rng.Next(options.Length)];
+            source.PlayOneShot(clip, volume);
+        }
+
+        /// <summary>Resources/Audio/ad (ya da ad_1, ad_2…) varsa onu, yoksa yedeği döndürür.</summary>
+        private static AudioClip Recorded(string name, AudioClip fallback)
+        {
+            AudioClip single = Resources.Load<AudioClip>("Audio/" + name);
+            var list = new System.Collections.Generic.List<AudioClip>();
+            for (int i = 1; i <= 9; i++)
+            {
+                AudioClip variant = Resources.Load<AudioClip>("Audio/" + name + "_" + i);
+                if (variant == null) break;
+                list.Add(variant);
+            }
+            if (single != null) list.Insert(0, single);
+            if (list.Count == 0) return fallback;
+            if (list.Count > 1) Variants[list[0]] = list.ToArray();
+            return list[0];
+        }
+
+        private static void StartAmbience(GameObject host)
+        {
+            if (ambience != null) return;
+            AudioClip loop = Resources.Load<AudioClip>("Audio/ambiyans");
+            if (loop == null) return;
+            ambience = host.AddComponent<AudioSource>();
+            ambience.clip = loop;
+            ambience.loop = true;
+            ambience.playOnAwake = false;
+            ambience.spatialBlend = 0f;
+            ambience.volume = AmbienceVolume;
+            ambience.Play();
         }
 
         private static float Noise() => (float)Rng.NextDouble() * 2f - 1f;

@@ -19,7 +19,13 @@ namespace ErlikMasasi.Game
     /// </summary>
     public sealed class MasaController : MonoBehaviour
     {
-        private const int DiceY = 142;
+        private const int DiceY = 160;
+
+        // Sahne noktaları (patlama ve parıltı merkezleri).
+        private static readonly Vector2 DiceCenter = new Vector2(PixelStage.ViewW / 2f, DiceY + 18);
+        private static readonly Vector2 BossBarCenter = new Vector2(349, 72);
+        private static readonly Vector2 KamBarCenter = new Vector2(138, 254);
+        private static readonly Vector2 BossCenter = new Vector2(240, 78);
         private const int DieStep = 36;
 
 
@@ -63,6 +69,10 @@ namespace ErlikMasasi.Game
         private PixelText jokerNote;
         private float jokerNoteUntil;
         private List<JokerModifier> jokers = new List<JokerModifier>();
+        private MasaFx fx;
+        private PixelText bossSet;
+        private UnityEngine.UI.Image bossGlow;
+        private UnityEngine.UI.Image kamGlow;
 
         public DiceMatch Match => match;
         public bool Busy => busy;
@@ -124,6 +134,7 @@ namespace ErlikMasasi.Game
             bossHack.Text = table.Hack ?? "";
             Portraits.Apply(bossPortrait, table.PortraitId);
             kamSet.Text = "Zar setin: " + DescribeSet(match.Set(Side.Kam));
+            bossSet.Text = "Zarları: " + DescribeSet(match.Set(Side.Rakip));
             overlay.SetActive(false);
             overlayButtonLabel.Text = finished != null ? "DEVAM" : "YENİ MASA";
 
@@ -141,6 +152,7 @@ namespace ErlikMasasi.Game
         {
             Keyboard keyboard = Keyboard.current;
             if (jokerNote.Text.Length > 0 && Time.time > jokerNoteUntil) jokerNote.Text = "";
+            PulseTurnGlow();
             if (keyboard == null || match == null || !Visible) return;
 
             if (match.Winner != null)
@@ -202,6 +214,7 @@ namespace ErlikMasasi.Game
             FlashJokers();
 
             Sfx.Play(Sfx.Coin);
+            fx.Burst(KamBarCenter, Theme.Teal, 16, 55f);
             foreach (PixelDie die in dice) die.Hide();
             SetMessage($"{points} puan kasada.", Theme.Teal);
             RefreshAll();
@@ -218,6 +231,7 @@ namespace ErlikMasasi.Game
             if (hotDice)
             {
                 Sfx.Play(Sfx.Hot);
+                fx.Burst(DiceCenter, Theme.Gold, 30, 90f);
                 SetMessage("Sıcak zar! 6 zar yeniden.", Theme.Gold);
                 yield return new WaitForSeconds(0.5f);
             }
@@ -227,9 +241,12 @@ namespace ErlikMasasi.Game
             yield return AnimateRoll(bust ? -1 : match.DarkDieIndex, bust ? new HashSet<int>() : match.BurnedFaces());
             FlashJokers();
 
+            if (match.DarkDieIndex >= 0 && !bust) fx.Flash(Theme.Blood, 0.3f);
+
             if (bust)
             {
                 Sfx.Play(Sfx.Bust);
+                fx.Flash(Theme.Blood, 0.5f);
                 SetMessage(atRisk > 0 ? $"Battın! {atRisk} puan gitti." : "Battın! Puanlı zar yok.", Theme.Accent);
                 yield return Shake();
                 busy = false;
@@ -283,6 +300,7 @@ namespace ErlikMasasi.Game
                     if (hot || match.DiceLeft == DiceMatch.DiceCount && keep.Length > 0 && match.CurrentRoll.Length > 0)
                     {
                         Sfx.Play(Sfx.Hot, 0.8f);
+                        fx.Burst(DiceCenter, Theme.Accent, 24, 80f);
                         SetMessage($"{setup.Opponent} sıcak zar yakaladı!", Theme.Gold);
                     }
                     ShowRemainingDice();
@@ -296,6 +314,7 @@ namespace ErlikMasasi.Game
                     int points = match.TurnPoints;
                     match.Bank();
                     Sfx.Play(Sfx.Coin);
+                    fx.Burst(BossBarCenter, Theme.Accent, 16, 55f);
                     foreach (PixelDie die in dice) die.Hide();
                     SetMessage($"{setup.Opponent} {points} puanı bastı.", Theme.Gold);
                     RefreshAll();
@@ -314,11 +333,13 @@ namespace ErlikMasasi.Game
                     if (record != null && record.Outcome == TurnOutcome.BustSaved)
                     {
                         Sfx.Play(Sfx.Magic);
+                        fx.Burst(BossCenter, Theme.Gold, 20, 60f);
                         SetMessage($"{setup.Opponent} battı ama zırhı {atRisk} puanı korudu!", Theme.Gold);
                     }
                     else
                     {
                         Sfx.Play(Sfx.Bust, 0.8f);
+                        fx.Flash(Theme.TealDeep, 0.25f);
                         SetMessage(atRisk > 0 ? $"{setup.Opponent} battı! {atRisk} puan gitti." : $"{setup.Opponent} battı!", Theme.Teal);
                     }
                     RefreshAll();
@@ -364,6 +385,12 @@ namespace ErlikMasasi.Game
                 StartCoroutine(dice[i].Tumble(def, values[i], i == darkIndex, burned.Contains(values[i]), rollDuration, i * stagger));
             }
             yield return new WaitForSeconds(rollDuration + stagger * values.Length + 0.15f);
+
+            // Zarlar keçeye oturunca küçük toz bulutu.
+            for (int i = 0; i < values.Length; i++)
+            {
+                fx.Burst(new Vector2(x0 + i * DieStep + PixelArt.DieSize / 2f, DiceY + PixelArt.DieSize + 2), Theme.Muted, 3, 25f);
+            }
         }
 
         private void ShowRemainingDice()
@@ -388,13 +415,24 @@ namespace ErlikMasasi.Game
         private IEnumerator Shake()
         {
             RectTransform root = panel;
-            int[] offsets = { 3, -3, 2, -2, 1, -1, 0 };
-            foreach (int dx in offsets)
+            Vector2Int[] offsets = { new Vector2Int(4, 2), new Vector2Int(-4, -1), new Vector2Int(3, -2), new Vector2Int(-3, 2), new Vector2Int(2, 1), new Vector2Int(-1, -1), new Vector2Int(1, 0), Vector2Int.zero };
+            foreach (Vector2Int d in offsets)
             {
-                root.anchoredPosition = new Vector2(dx, 0);
+                root.anchoredPosition = d;
                 yield return new WaitForSeconds(0.035f);
             }
             root.anchoredPosition = Vector2.zero;
+        }
+
+        /// <summary>Sıra kimdeyse onun portre nişindeki ışık nefes alır; diğerininki söner.</summary>
+        private void PulseTurnGlow()
+        {
+            if (bossGlow == null || match == null) return;
+            bool kamTurn = match.Current == Side.Kam && match.Winner == null;
+            bool bossTurn = match.Current == Side.Rakip && match.Winner == null;
+            float breath = 0.5f + Mathf.Sin(Time.time * 2.4f) * 0.15f;
+            bossGlow.color = bossGlow.color.WithAlpha(Mathf.Round((bossTurn ? breath : 0.22f) * 20f) / 20f);
+            kamGlow.color = kamGlow.color.WithAlpha(Mathf.Round((kamTurn ? breath : 0.22f) * 20f) / 20f);
         }
 
         // ---------------------------------------------------------------- Görünüm
@@ -455,6 +493,15 @@ namespace ErlikMasasi.Game
         {
             bool won = match.Winner == Side.Kam;
             Sfx.Play(won ? Sfx.Win : Sfx.Lose);
+            if (won)
+            {
+                fx.Burst(BossCenter, Theme.Gold, 30, 100f);
+                fx.Burst(BossCenter, Theme.Teal, 18, 70f);
+            }
+            else
+            {
+                fx.Flash(Theme.Blood, 0.7f);
+            }
             overlay.SetActive(true);
             overlayTitle.Text = won ? $"{setup.Opponent} yenildi!" : $"{setup.Opponent} kazandı";
             overlayTitle.color = won ? Theme.Teal : Theme.Accent;
@@ -516,45 +563,67 @@ namespace ErlikMasasi.Game
             Transform root = panel;
 
             PixelUi.Image(root, "Background", PixelArt.Whole("bg_erlik_salonu"), 0, 0, PixelStage.ViewW, PixelStage.ViewH);
+            fx = MasaFx.CreateBack(root);
 
-            // Kat beyi (sol üst)
-            PixelUi.Panel(root, "BossPanel", 4, 4, 204, 84);
-            PixelUi.Image(root, "BossFrame", PixelArt.Pixel, 8, 8, 66, 66, Theme.Blood);
-            bossPortrait = PixelUi.Image(root, "BossPortrait", null, 9, 9, 64, 64);
-            bossName = PixelUi.Label(root, "BossName", "", 78, 8, 128, 26, Theme.Accent, Align.Left, 2);
-            bossHack = PixelUi.Label(root, "BossHack", "", 78, 32, 126, 36, Theme.Muted);
-            bossBar = PixelUi.Bar(root, "BossScore", 78, 70, 126, Theme.Blood);
+            // Üst şerit: can/kut (sol), kat adı (orta).
+            Plaque(root, "StatusPlaque", 4, 3, 96, 17, Theme.PanelLine);
+            statusLabel = PixelUi.Label(root, "Status", "", 4, 5, 96, 13, Theme.Gold, Align.Center);
+            Plaque(root, "FloorPlaque", 130, 3, 220, 17, Theme.PanelLine);
+            floorLabel = PixelUi.Label(root, "FloorLabel", "", 130, 5, 220, 13, Theme.Gold, Align.Center);
 
-            floorLabel = PixelUi.Label(root, "FloorLabel", "", 260, 6, 216, 13, Theme.Gold, Align.Right);
-            PixelUi.Label(root, "Hint", PixelStage.IsTouchDevice ? "Zarlara dokunarak seç" : "1-6: seç   Boşluk: at   Enter: bas", 260, 18, 216, 13, Theme.Muted, Align.Right);
-            statusLabel = PixelUi.Label(root, "Status", "", 260, 30, 216, 13, Theme.Ink, Align.Right);
+            // Kat beyi: masanın karşısında, tahtın önünde; kızıl güneş başının üstünde kalır.
+            Plaque(root, "BossInfo", 56, 48, 150, 66, Theme.Blood);
+            bossName = PixelUi.Label(root, "BossName", "", 60, 52, 140, 26, Theme.Accent, Align.Right, 2);
+            bossHack = PixelUi.Label(root, "BossHack", "", 60, 76, 140, 36, Theme.Muted, Align.Right);
+            Plaque(root, "BossScorePlaque", 274, 48, 150, 66, Theme.Blood);
+            PixelUi.Label(root, "BossScoreTitle", "PUANI", 280, 52, 138, 13, Theme.Muted);
+            bossBar = PixelUi.Bar(root, "BossScore", 280, 66, 138, Theme.Blood);
+            bossSet = PixelUi.Label(root, "BossSet", "", 280, 82, 138, 26, Theme.Muted);
+            bossGlow = PortraitNiche(root, "Boss", 204, 42, Theme.Blood, out bossPortrait);
 
-            // Jokerler (Kam panelinin üstü) ve tetiklenme notu
-            jokerStrip = PixelUi.Label(root, "Jokers", "", 6, 168, 340, 13, Theme.Teal);
-            jokerNote = PixelUi.Label(root, "JokerNote", "", 120, 104, 240, 13, Theme.Gold, Align.Center);
-
-            // Kam (sol alt)
-            PixelUi.Panel(root, "KamPanel", 4, 182, 204, 84);
-            PixelUi.Image(root, "KamFrame", PixelArt.Pixel, 8, 186, 66, 66, Theme.TealDeep);
-            UnityEngine.UI.Image kamPortrait = PixelUi.Image(root, "KamPortrait", null, 9, 187, 64, 64);
-            Portraits.Apply(kamPortrait, "kam");
-            PixelUi.Label(root, "KamName", "KAM", 78, 186, 128, 26, Theme.Teal, Align.Left, 2);
-            kamSet = PixelUi.Label(root, "KamSet", "", 78, 212, 126, 26, Theme.Muted);
-            kamBar = PixelUi.Bar(root, "KamScore", 78, 248, 126, Theme.Teal);
-
-            // Masa ortası
-            PixelUi.Image(root, "MessageStrip", PixelArt.Pixel, 120, 120, 240, 15, Theme.Night.WithAlpha(0.7f));
-            message = PixelUi.Label(root, "Message", "", 120, 121, 240, 13, Theme.Ink, Align.Center);
+            // Masa ortası: mesaj, zarlar, tur puanı.
+            jokerNote = PixelUi.Label(root, "JokerNote", "", 120, 120, 240, 13, Theme.Gold, Align.Center);
+            PixelUi.Image(root, "MessageStrip", PixelArt.Pixel, 130, 139, 220, 15, Theme.Night.WithAlpha(0.6f));
+            message = PixelUi.Label(root, "Message", "", 130, 140, 220, 13, Theme.Ink, Align.Center);
             for (int i = 0; i < dice.Length; i++) dice[i] = PixelDie.Create(root, i, DiceStartX(6) + i * DieStep, DiceY, OnDieClicked);
-            turnInfo = PixelUi.Label(root, "TurnInfo", "", 212, 184, 142, 24, Theme.Ink, Align.Center);
-            burnedInfo = PixelUi.Label(root, "BurnedInfo", "", 212, 208, 142, 13, Theme.Accent, Align.Center);
+            turnInfo = PixelUi.Label(root, "TurnInfo", "", 130, 201, 220, 24, Theme.Gold, Align.Center);
+            burnedInfo = PixelUi.Label(root, "BurnedInfo", "", 130, 225, 220, 13, Theme.Accent, Align.Center);
+            string hint = PixelStage.IsTouchDevice ? "Zarlara dokunarak seç" : "1-6 seç   Boşluk at\nEnter bas";
+            PixelUi.Label(root, "Hint", hint, 206, 243, 144, 24, Theme.Muted, Align.Center);
 
-            // Düğmeler (sağ alt)
-            PixelUi.Panel(root, "ButtonPanel", 356, 206, 120, 60);
-            rollButton = PixelUi.Button(root, "RollButton", "AT", 360, 210, 112, 24, Theme.Accent, Theme.Night, OnRollPressed, out rollLabel);
-            bankButton = PixelUi.Button(root, "BankButton", "BAS", 360, 238, 112, 24, Theme.Teal, Theme.Night, OnBankPressed, out _);
+            // Kam (sol alt) ve jokerleri.
+            jokerStrip = PixelUi.Label(root, "Jokers", "", 6, 181, 340, 13, Theme.Teal);
+            Plaque(root, "KamPlaque", 4, 195, 200, 72, Theme.TealDeep);
+            kamGlow = PortraitNiche(root, "Kam", 4, 195, Theme.Teal, out UnityEngine.UI.Image kamPortrait, framed: false);
+            Portraits.Apply(kamPortrait, "kam");
+            PixelUi.Label(root, "KamName", "KAM", 78, 199, 122, 26, Theme.Teal, Align.Left, 2);
+            kamSet = PixelUi.Label(root, "KamSet", "", 78, 222, 122, 24, Theme.Muted);
+            kamBar = PixelUi.Bar(root, "KamScore", 78, 248, 120, Theme.Teal);
 
+            // Düğmeler (sağ alt): parmak boyunda.
+            Plaque(root, "ButtonPlaque", 352, 199, 124, 68, Theme.PanelLine);
+            rollButton = PixelUi.Button(root, "RollButton", "AT", 357, 204, 114, 28, Theme.Accent, Theme.Night, OnRollPressed, out rollLabel);
+            bankButton = PixelUi.Button(root, "BankButton", "BAS", 357, 236, 114, 26, Theme.Teal, Theme.Night, OnBankPressed, out _);
+
+            fx.BuildFront(root);
             BuildOverlay(root);
+        }
+
+        private static UnityEngine.UI.Image Plaque(Transform root, string name, int x, int y, int w, int h, Color line) =>
+            PixelUi.Image(root, name, PixelArt.BoneFrame(line), x, y, w, h, sliced: true);
+
+        /// <summary>
+        /// 72x72 portre nişi: koyu zemin, karakter renginde nefes alan ışık, üstte portre.
+        /// framed=false ise çerçeveyi zaten bir plakanın içinde olduğu için çizmez. Işık görselini döndürür.
+        /// </summary>
+        private static UnityEngine.UI.Image PortraitNiche(Transform root, string name, int x, int y, Color glow,
+            out UnityEngine.UI.Image portrait, bool framed = true)
+        {
+            if (framed) Plaque(root, name + "Frame", x, y, 72, 72, glow);
+            PixelUi.Image(root, name + "Niche", PixelArt.Pixel, x + 4, y + 4, 64, 64, Theme.Night.WithAlpha(0.9f));
+            UnityEngine.UI.Image light = PixelUi.Image(root, name + "Glow", PixelArt.Glow(64), x + 4, y + 8, 64, 64, glow.WithAlpha(0.3f));
+            portrait = PixelUi.Image(root, name + "Portrait", null, x + 4, y + 4, 64, 64);
+            return light;
         }
 
         private void BuildOverlay(Transform root)
