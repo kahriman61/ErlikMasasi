@@ -52,9 +52,19 @@ namespace ErlikMasasi.Game.Pixel
 
         private Rect lastSafeArea;
 
+        /// <summary>
+        /// Test/önizleme: gerçek ekran yerine bu ekran boyutu ve güvenli alan kullanılır (ör. iPhone 15 2556x1179).
+        /// </summary>
+        public static Vector2Int? ScreenOverride;
+        public static Rect SafeAreaOverride;
+
+        private static Vector2Int ScreenSize => ScreenOverride ?? new Vector2Int(Screen.width, Screen.height);
+        private static Rect SafeArea => ScreenOverride.HasValue ? SafeAreaOverride : Screen.safeArea;
+
         private void Update()
         {
-            if (Screen.width != lastScreen.x || Screen.height != lastScreen.y || Screen.safeArea != lastSafeArea) ApplyScale();
+            Vector2Int size = ScreenSize;
+            if (size != lastScreen || SafeArea != lastSafeArea) ApplyScale();
         }
 
         /// <summary>
@@ -62,9 +72,9 @@ namespace ErlikMasasi.Game.Pixel
         /// </summary>
         private void ApplyScale()
         {
-            lastScreen = new Vector2Int(Screen.width, Screen.height);
-            lastSafeArea = Screen.safeArea;
-            Rect safe = lastSafeArea.width > 0 && lastSafeArea.height > 0 ? lastSafeArea : new Rect(0, 0, Screen.width, Screen.height);
+            lastScreen = ScreenSize;
+            lastSafeArea = SafeArea;
+            Rect safe = lastSafeArea.width > 0 && lastSafeArea.height > 0 ? lastSafeArea : new Rect(0, 0, lastScreen.x, lastScreen.y);
 
             float fit = Mathf.Min(safe.width / ViewW, safe.height / ViewH);
             // Tam sayı ölçek siyah boşluğu çeyrekten fazla büyütürse ekranı doldur (Point filtre keskin kalır).
@@ -73,9 +83,12 @@ namespace ErlikMasasi.Game.Pixel
             scaler.scaleFactor = wasteful ? fit : Scale;
 
             // Güvenli alanın merkezi ekran merkezinden kaymışsa sahneyi oraya taşı (kanvas birimiyle).
-            Vector2 offset = safe.center - new Vector2(Screen.width / 2f, Screen.height / 2f);
+            Vector2 offset = safe.center - new Vector2(lastScreen.x / 2f, lastScreen.y / 2f);
             Root.anchoredPosition = offset / scaler.scaleFactor;
             baseOffset = Root.anchoredPosition;
+
+            // Yazılar ekran pikseline göre ölçek ve kalınlık seçer: ölçek değişince yeniden çizilsin.
+            foreach (PixelText t in GetComponentsInChildren<PixelText>(true)) t.SetVerticesDirty();
         }
 
         private Vector2 baseOffset;

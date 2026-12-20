@@ -33,7 +33,7 @@ namespace ErlikMasasi.Game.Run
         private static readonly Color HereInner = Theme.Hex(0x14201d);
         private static readonly Color PathIdle = Theme.Hex(0x4d4640);
         private static readonly Color PathWalked = Theme.Hex(0xe9e1d3);
-        private static readonly Color Dim = Theme.Hex(0x9a9184);
+        private static readonly Color Dim = Theme.Muted;
         private static readonly Color Pip = Theme.Hex(0x4a443e);
 
         private const int MapCenterX = 240;
@@ -98,8 +98,8 @@ namespace ErlikMasasi.Game.Run
             PixelUi.Image(root, "LeftShade", PixelArt.Pixel, 0, 0, 124, PixelStage.ViewH, Ground.WithAlpha(0.75f));
             PixelUi.Image(root, "LeftEdge", PixelArt.Pixel, 124, 6, 1, PixelStage.ViewH - 12, Theme.PanelLine);
 
-            label = PixelUi.Label(root, "FloorLabel", "", 8, 6, 112, 13, Dim);
-            title = PixelUi.Label(root, "FloorTitle", "", 8, 18, 114, 26, PathWalked, Align.Left, 2);
+            label = PixelUi.Label(root, "FloorLabel", "", 8, 5, 112, 13, Dim);
+            title = PixelUi.Label(root, "FloorTitle", "", 8, 19, 114, 22, PathWalked, Align.Left, 2);
             for (int i = 0; i < floorPips.Length; i++)
                 floorPips[i] = PixelUi.Image(root, "FloorPip" + (i + 1), PixelArt.Diamond(7), 8 + i * 11, 44, 7, 7, Pip);
 
@@ -108,8 +108,8 @@ namespace ErlikMasasi.Game.Run
                 diceIcons[i] = PixelUi.Image(root, "SetDie" + (i + 1), null, 8 + i % 3 * 37, 70 + i / 3 * 35, PixelArt.DieSize, PixelArt.DieSize);
 
             PixelUi.Image(root, "InfoLine", PixelArt.Pixel, 8, 144, 108, 1, Theme.PanelLine);
-            infoHead = PixelUi.Label(root, "InfoTitle", "", 8, 150, 112, 13, PathWalked);
-            infoBody = PixelUi.Label(root, "InfoText", "", 8, 164, 112, 100, Dim);
+            infoHead = PixelUi.Label(root, "InfoTitle", "", 8, 149, 114, 15, PathWalked, Align.Left, PixelUi.Large);
+            infoBody = PixelUi.Label(root, "InfoText", "", 8, 167, 114, 99, IconIdle);
         }
 
         private void BuildRightPanel(out PixelText life, out PixelText kut, out RectTransform marker, out PixelText karma, out PixelText jokers)
@@ -121,11 +121,11 @@ namespace ErlikMasasi.Game.Run
             PixelUi.Label(root, "LifeTitle", "CAN", x, 6, 60, 13, Dim);
             for (int i = 0; i < hearts.Length; i++)
                 hearts[i] = PixelUi.Image(root, "Heart" + (i + 1), MapIcons.Heart, x + i * 13, 20, 9, 8, Red);
-            life = PixelUi.Label(root, "LifeText", "", x + 44, 17, 60, 13, PathWalked);
+            life = PixelUi.Label(root, "LifeText", "", x + 44, 16, 60, 16, PathWalked, Align.Left, PixelUi.Body, TextShadow.Drop, vCenter: true);
 
             PixelUi.Label(root, "KutTitle", "KUT", x, 34, 60, 13, Dim);
             PixelUi.Image(root, "Coin", MapIcons.Coin, x, 48, 9, 9, Theme.Hex(0xd9b45a));
-            kut = PixelUi.Label(root, "KutText", "", x + 14, 45, 90, 13, Theme.Hex(0xd9b45a));
+            kut = PixelUi.Label(root, "KutText", "", x + 14, 44, 90, 17, Theme.Hex(0xd9b45a), Align.Left, PixelUi.Body, TextShadow.Drop, vCenter: true);
 
             PixelUi.Label(root, "KarmaTitle", "KARMA", x, 62, 60, 13, Dim);
             PixelUi.Label(root, "KaraLabel", "KARA", x, 74, 40, 13, Red);
@@ -140,7 +140,7 @@ namespace ErlikMasasi.Game.Run
             jokers = PixelUi.Label(root, "JokerTitle", "", x, 118, 112, 13, Dim);
             for (int i = 0; i < jokerSlots.Length; i++) jokerSlots[i] = new JokerSlot(root, x, 132 + i * 36);
 
-            PixelUi.Label(root, "Help", PixelStage.IsTouchDevice ? "Düğüme dokun: bilgi.\nTekrar dokun: git." : "Bilgi için bir\ndüğümün üstüne gel.", x, 240, 114, 26, IconPast);
+            PixelUi.Label(root, "Help", PixelStage.IsTouchDevice ? "Düğüme dokun: bilgi.\nTekrar dokun: git." : "Bilgi için bir\ndüğümün üstüne gel.", x, 240, 116, 27, Dim);
         }
 
         public bool Visible
@@ -177,7 +177,6 @@ namespace ErlikMasasi.Game.Run
             BossInfo boss = SampleContent.Bosses[Math.Min(run.Floor, 10) - 1];
             floorLabel.Text = run.InPalace ? "SARAY" : $"KAT {run.Floor} / 9";
             string theme = Upper(boss.Theme);
-            floorTitle.Configure(PixelFont.Measure(theme) * 2 <= 114 ? 2 : 1, Align.Left, true);
             floorTitle.Text = theme;
             for (int i = 0; i < floorPips.Length; i++)
             {
@@ -283,7 +282,7 @@ namespace ErlikMasasi.Game.Run
             widgets.Add(CreateNode(map.Boss, Center(map.Boss, map), BossSize, bossState, MapIcons.Boss, true));
 
             BossInfo boss = SampleContent.Bosses[run.Floor - 1];
-            PixelUi.Label(mapLayer, "BossName", Upper(boss.Name), MapCenterX - 70, BossY + BossSize / 2 + 1, 140, 13, BossIcon, Align.Center);
+            PixelUi.Label(mapLayer, "BossName", Upper(boss.Name), MapCenterX - 70, BossY + BossSize / 2 + 1, 140, 14, BossIcon, Align.Center, PixelUi.Body, TextShadow.Outline);
 
             defaultTitle = rematch ? "Kat beyi bekliyor" : atBridge ? "Kıl Köprü" : "Yol seç";
             defaultInfo = rematch
@@ -434,8 +433,8 @@ namespace ErlikMasasi.Game.Run
                 edges[2] = PixelUi.Image(parent, "SlotLeft", PixelArt.Pixel, x, y, 1, h, Ring);
                 edges[3] = PixelUi.Image(parent, "SlotRight", PixelArt.Pixel, x + w - 1, y, 1, h, Ring);
                 icon = PixelUi.Image(parent, "SlotIcon", MapIcons.Tamgacik, x + 4, y + 10, 12, 12, Theme.Teal);
-                name = PixelUi.Label(parent, "SlotName", "", x + 20, y + 3, w - 22, 13, PathWalked);
-                level = PixelUi.Label(parent, "SlotLevel", "", x + 20, y + 16, w - 22, 13, Dim);
+                name = PixelUi.Label(parent, "SlotName", "", x + 19, y + 3, w - 21, 13, PathWalked);
+                level = PixelUi.Label(parent, "SlotLevel", "", x + 19, y + 17, w - 21, 13, Dim);
             }
 
             public void Set(JokerDef joker, int lvl)
@@ -445,7 +444,7 @@ namespace ErlikMasasi.Game.Run
                 icon.gameObject.SetActive(filled);
                 if (filled) icon.sprite = joker.Kind == JokerKind.Iye ? MapIcons.Flame : MapIcons.Tamgacik;
                 name.Text = filled ? joker.Name : "boş yuva";
-                name.color = filled ? PathWalked : IconPast;
+                name.color = filled ? PathWalked : Dim;
                 level.Text = filled ? (joker.Kind == JokerKind.Iye ? "iye" : "tamga") + (lvl > 1 ? ", II" : "") : "";
             }
         }

@@ -19,6 +19,12 @@ namespace ErlikMasasi.Game.Pixel
         public const int Cols = 16;
         public const int LineHeight = 11;
 
+        /// <summary>Büyük harfin yüksekliği (satırın üstünden taban çizgisine), font pikseli.</summary>
+        public const int CapHeight = 7;
+
+        /// <summary>Satırın üstünden alt uzantının (g, ş, ç) dibine, font pikseli.</summary>
+        public const int InkHeight = 9;
+
         private struct Glyph
         {
             public int Col;
@@ -49,6 +55,13 @@ namespace ErlikMasasi.Game.Pixel
             }
         }
 
+        public static bool Has(char c)
+        {
+            if (glyphs == null) Load();
+            return glyphs.ContainsKey(c);
+        }
+
+        /// <summary>Bir harfin ilerlemesi (font pikseli, 1 piksel ara dahil).</summary>
         public static int Advance(char c)
         {
             if (glyphs == null) Load();
@@ -56,11 +69,22 @@ namespace ErlikMasasi.Game.Pixel
             return glyphs.TryGetValue(c, out Glyph g) ? g.Width + 1 : 4;
         }
 
+        /// <summary>Ölçek 1, kalınlık yok: font pikseli genişlik.</summary>
         public static int Measure(string s)
         {
             int w = 0;
             foreach (char c in s) w += Advance(c);
             return Mathf.Max(0, w - 1);
+        }
+
+        /// <summary>
+        /// Sahne pikseli genişlik: her font pikseli <paramref name="scale"/> kadar, kalın harfler <paramref name="bold"/> kadar geniş.
+        /// </summary>
+        public static float Measure(string s, float scale, float bold)
+        {
+            float w = 0;
+            foreach (char c in s) w += Advance(c) * scale + (c != ' ' && Has(c) ? bold : 0f);
+            return Mathf.Max(0f, w - scale);
         }
 
         public static bool TryGet(char c, out Rect uv)
@@ -80,7 +104,8 @@ namespace ErlikMasasi.Game.Pixel
             return true;
         }
 
-        public static List<string> Wrap(string text, int maxWidth)
+        /// <summary>Metni sahne pikseli genişliğe göre sarar (\n yeni paragraf).</summary>
+        public static List<string> Wrap(string text, float maxWidth, float scale, float bold)
         {
             var result = new List<string>();
             foreach (string paragraph in text.Split('\n'))
@@ -95,7 +120,7 @@ namespace ErlikMasasi.Game.Pixel
                 foreach (string word in paragraph.Split(' '))
                 {
                     string candidate = line.Length == 0 ? word : line + " " + word;
-                    if (Measure(candidate) <= maxWidth)
+                    if (Measure(candidate, scale, bold) <= maxWidth + 0.01f)
                     {
                         line = candidate;
                         continue;

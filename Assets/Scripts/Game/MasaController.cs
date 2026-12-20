@@ -566,44 +566,47 @@ namespace ErlikMasasi.Game
             fx = MasaFx.CreateBack(root);
 
             // Üst şerit: can/kut (sol), kat adı (orta).
-            Plaque(root, "StatusPlaque", 4, 3, 96, 17, Theme.PanelLine);
-            statusLabel = PixelUi.Label(root, "Status", "", 4, 5, 96, 13, Theme.Gold, Align.Center);
-            Plaque(root, "FloorPlaque", 130, 3, 220, 17, Theme.PanelLine);
-            floorLabel = PixelUi.Label(root, "FloorLabel", "", 130, 5, 220, 13, Theme.Gold, Align.Center);
+            Plaque(root, "StatusPlaque", 4, 2, 108, 20, Theme.PanelLine);
+            statusLabel = PixelUi.Label(root, "Status", "", 8, 4, 100, 16, Theme.Gold, Align.Center, PixelUi.Body, TextShadow.Drop, vCenter: true);
+            Plaque(root, "FloorPlaque", 116, 2, 248, 20, Theme.PanelLine);
+            floorLabel = PixelUi.Label(root, "FloorLabel", "", 120, 4, 240, 16, Theme.Gold, Align.Center, PixelUi.Body, TextShadow.Drop, vCenter: true);
 
             // Kat beyi: masanın karşısında, tahtın önünde; kızıl güneş başının üstünde kalır.
             Plaque(root, "BossInfo", 56, 48, 150, 66, Theme.Blood);
             bossName = PixelUi.Label(root, "BossName", "", 60, 52, 140, 26, Theme.Accent, Align.Right, 2);
-            bossHack = PixelUi.Label(root, "BossHack", "", 60, 76, 140, 36, Theme.Muted, Align.Right);
+            bossHack = PixelUi.Label(root, "BossHack", "", 60, 71, 141, 40, Theme.Ink, Align.Right);
             Plaque(root, "BossScorePlaque", 274, 48, 150, 66, Theme.Blood);
-            PixelUi.Label(root, "BossScoreTitle", "PUANI", 280, 52, 138, 13, Theme.Muted);
+            PixelUi.Label(root, "BossScoreTitle", "PUANI", 280, 51, 138, 13, Theme.Muted);
             bossBar = PixelUi.Bar(root, "BossScore", 280, 66, 138, Theme.Blood);
-            bossSet = PixelUi.Label(root, "BossSet", "", 280, 82, 138, 26, Theme.Muted);
+            bossSet = PixelUi.Label(root, "BossSet", "", 280, 82, 140, 28, Theme.Muted);
             bossGlow = PortraitNiche(root, "Boss", 204, 42, Theme.Blood, out bossPortrait);
 
             // Masa ortası: mesaj, zarlar, tur puanı.
-            jokerNote = PixelUi.Label(root, "JokerNote", "", 120, 120, 240, 13, Theme.Gold, Align.Center);
-            PixelUi.Image(root, "MessageStrip", PixelArt.Pixel, 130, 139, 220, 15, Theme.Night.WithAlpha(0.6f));
-            message = PixelUi.Label(root, "Message", "", 130, 140, 220, 13, Theme.Ink, Align.Center);
+            // Resimli zeminin üstündeki yazılar konturlu: keçe ve oymaların üstünde de okunsun.
+            jokerNote = PixelUi.Label(root, "JokerNote", "", 110, 118, 260, 15, Theme.Gold, Align.Center, PixelUi.Body, TextShadow.Outline);
+            PixelUi.Image(root, "MessageStrip", PixelArt.Pixel, 120, 136, 240, 20, Theme.Night.WithAlpha(0.72f));
+            message = PixelUi.Label(root, "Message", "", 124, 137, 232, 18, Theme.Ink, Align.Center, PixelUi.Large, TextShadow.Outline, vCenter: true);
             for (int i = 0; i < dice.Length; i++) dice[i] = PixelDie.Create(root, i, DiceStartX(6) + i * DieStep, DiceY, OnDieClicked);
-            turnInfo = PixelUi.Label(root, "TurnInfo", "", 130, 201, 220, 24, Theme.Gold, Align.Center);
-            burnedInfo = PixelUi.Label(root, "BurnedInfo", "", 130, 225, 220, 13, Theme.Accent, Align.Center);
+            turnInfo = PixelUi.Label(root, "TurnInfo", "", 208, 200, 142, 26, Theme.Gold, Align.Center, PixelUi.Large, TextShadow.Outline);
+            burnedInfo = PixelUi.Label(root, "BurnedInfo", "", 208, 226, 142, 14, Theme.Accent, Align.Center, PixelUi.Body, TextShadow.Outline);
             string hint = PixelStage.IsTouchDevice ? "Zarlara dokunarak seç" : "1-6 seç   Boşluk at\nEnter bas";
-            PixelUi.Label(root, "Hint", hint, 206, 243, 144, 24, Theme.Muted, Align.Center);
+            PixelUi.Label(root, "Hint", hint, 208, 242, 142, 26, Theme.DieFace, Align.Center, PixelUi.Body, TextShadow.Outline);
 
             // Kam (sol alt) ve jokerleri.
-            jokerStrip = PixelUi.Label(root, "Jokers", "", 6, 181, 340, 13, Theme.Teal);
+            jokerStrip = PixelUi.Label(root, "Jokers", "", 6, 180, 340, 14, Theme.Teal, Align.Left, PixelUi.Body, TextShadow.Outline);
             Plaque(root, "KamPlaque", 4, 195, 200, 72, Theme.TealDeep);
             kamGlow = PortraitNiche(root, "Kam", 4, 195, Theme.Teal, out UnityEngine.UI.Image kamPortrait, framed: false);
             Portraits.Apply(kamPortrait, "kam");
             PixelUi.Label(root, "KamName", "KAM", 78, 199, 122, 26, Theme.Teal, Align.Left, 2);
-            kamSet = PixelUi.Label(root, "KamSet", "", 78, 222, 122, 24, Theme.Muted);
+            kamSet = PixelUi.Label(root, "KamSet", "", 78, 221, 124, 26, Theme.Muted);
             kamBar = PixelUi.Bar(root, "KamScore", 78, 248, 120, Theme.Teal);
 
             // Düğmeler (sağ alt): parmak boyunda.
             Plaque(root, "ButtonPlaque", 352, 199, 124, 68, Theme.PanelLine);
-            rollButton = PixelUi.Button(root, "RollButton", "AT", 357, 204, 114, 28, Theme.Accent, Theme.Night, OnRollPressed, out rollLabel);
-            bankButton = PixelUi.Button(root, "BankButton", "BAS", 357, 236, 114, 26, Theme.Teal, Theme.Night, OnBankPressed, out _);
+            rollButton = PixelUi.Button(root, "RollButton", "AT", 357, 203, 114, 30, Theme.Accent, Theme.Night, OnRollPressed, out rollLabel);
+            bankButton = PixelUi.Button(root, "BankButton", "BAS", 357, 236, 114, 28, Theme.Teal, Theme.Night, OnBankPressed, out PixelText bankLabel);
+            rollLabel.Configure(2f, Align.Center, TextShadow.None, 1f, vCenter: true);
+            bankLabel.Configure(2f, Align.Center, TextShadow.None, 1f, vCenter: true);
 
             fx.BuildFront(root);
             BuildOverlay(root);
@@ -631,8 +634,8 @@ namespace ErlikMasasi.Game
             overlay = PixelUi.Image(root, "GameOver", PixelArt.Pixel, 0, 0, PixelStage.ViewW, PixelStage.ViewH, Theme.Night.WithAlpha(0.97f)).gameObject;
             overlay.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
             overlayTitle = PixelUi.Label(overlay.transform, "Title", "", 0, 80, PixelStage.ViewW, 40, Theme.Teal, Align.Center, 3);
-            overlayText = PixelUi.Label(overlay.transform, "Text", "", 60, 126, 360, 30, Theme.Ink, Align.Center);
-            PixelUi.Button(overlay.transform, "ContinueButton", "YENİ MASA", 180, 172, 120, 24, Theme.Ink, Theme.Night, OnOverlayContinue, out overlayButtonLabel);
+            overlayText = PixelUi.Label(overlay.transform, "Text", "", 40, 124, 400, 40, Theme.Ink, Align.Center, PixelUi.Large);
+            PixelUi.Button(overlay.transform, "ContinueButton", "YENİ MASA", 160, 176, 160, 28, Theme.Ink, Theme.Night, OnOverlayContinue, out overlayButtonLabel);
             overlay.SetActive(false);
         }
     }

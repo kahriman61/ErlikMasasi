@@ -29,11 +29,13 @@ namespace ErlikMasasi.Game.Run
             public Color? Color { get; }
         }
 
-        private const int PanelX = 50;
-        private const int PanelY = 22;
-        private const int PanelW = 380;
-        private const int PanelH = 226;
-        private const int OptionH = 19;
+        // Telefonda okunsun diye pencere sahnenin neredeyse tamamını kaplar; yazılar büyük puntoyla.
+        private const int PanelX = 20;
+        private const int PanelY = 8;
+        private const int PanelW = 440;
+        private const int PanelH = 254;
+        private const int OptionH = 25;
+        private const int HeaderH = 60;
 
         private readonly GameObject root;
         private readonly UnityEngine.UI.Image portraitFrame;
@@ -44,6 +46,7 @@ namespace ErlikMasasi.Game.Run
         private readonly UnityEngine.UI.Button[] buttons = new UnityEngine.UI.Button[MaxOptions];
         private readonly PixelText[] labels = new PixelText[MaxOptions];
         private readonly UnityEngine.UI.Image[] fills = new UnityEngine.UI.Image[MaxOptions];
+        private readonly ButtonLabelTint[] tints = new ButtonLabelTint[MaxOptions];
         private Option[] current = Array.Empty<Option>();
 
         public bool IsOpen => root.activeSelf;
@@ -58,16 +61,17 @@ namespace ErlikMasasi.Game.Run
             PixelUi.Panel(t, "Panel", PanelX, PanelY, PanelW, PanelH);
             portraitFrame = PixelUi.Image(t, "PortraitFrame", PixelArt.Pixel, PanelX + 8, PanelY + 8, 50, 50, Theme.Blood);
             portrait = PixelUi.Image(t, "Portrait", null, PanelX + 9, PanelY + 9, 48, 48);
-            speaker = PixelUi.Label(t, "Speaker", "", PanelX + 64, PanelY + 8, PanelW - 72, 13, Theme.Gold);
-            title = PixelUi.Label(t, "Title", "", PanelX + 64, PanelY + 22, PanelW - 72, 26, Theme.Ink, Align.Left, 2);
-            body = PixelUi.Label(t, "Body", "", PanelX + 10, PanelY + 64, PanelW - 20, 70, Theme.Ink);
+            speaker = PixelUi.Label(t, "Speaker", "", PanelX + 64, PanelY + 9, PanelW - 72, 14, Theme.Gold, Align.Left, PixelUi.Large);
+            title = PixelUi.Label(t, "Title", "", PanelX + 64, PanelY + 27, PanelW - 72, 28, Theme.Ink, Align.Left, 2);
+            body = PixelUi.Label(t, "Body", "", PanelX + 12, PanelY + HeaderH + 6, PanelW - 24, 60, Theme.Ink, Align.Left, PixelUi.Large);
 
             for (int i = 0; i < MaxOptions; i++)
             {
                 int index = i;
-                buttons[i] = PixelUi.Button(t, "Option" + (i + 1), "", PanelX + 10, 0, PanelW - 20, OptionH - 2,
+                buttons[i] = PixelUi.Button(t, "Option" + (i + 1), "", PanelX + 10, 0, PanelW - 20, OptionH - 3,
                     Theme.Iron, Theme.Ink, () => Choose(index), out labels[i]);
                 fills[i] = buttons[i].GetComponent<UnityEngine.UI.Image>();
+                tints[i] = buttons[i].GetComponent<ButtonLabelTint>();
             }
             root.SetActive(false);
         }
@@ -88,15 +92,17 @@ namespace ErlikMasasi.Game.Run
                 Portraits.Apply(portrait, portraitId);
                 portraitFrame.color = frameColor ?? Theme.Blood;
             }
-            int textX = PanelX + (hasPortrait ? 64 : 10);
-            PixelUi.Place(speaker.rectTransform, textX, PanelY + 8, PanelX + PanelW - 8 - textX, 13);
-            PixelUi.Place(title.rectTransform, textX, PanelY + 22, PanelX + PanelW - 8 - textX, 26);
+            int textX = PanelX + (hasPortrait ? 66 : 12);
+            bool hasSpeaker = !string.IsNullOrEmpty(speakerText);
+            PixelUi.Place(speaker.rectTransform, textX, PanelY + 9, PanelX + PanelW - 10 - textX, 14);
+            // Konuşan yoksa başlık yukarı kayar.
+            PixelUi.Place(title.rectTransform, textX, PanelY + (hasSpeaker ? 27 : 14), PanelX + PanelW - 10 - textX, 28);
 
             speaker.Text = speakerText ?? "";
             title.Text = titleText ?? "";
             body.Text = bodyText ?? "";
 
-            int bottom = PanelY + PanelH - 8;
+            int bottom = PanelY + PanelH - 7;
             for (int i = 0; i < MaxOptions; i++)
             {
                 bool used = i < current.Length;
@@ -105,15 +111,24 @@ namespace ErlikMasasi.Game.Run
 
                 Option option = current[i];
                 int y = bottom - (current.Length - i) * OptionH;
-                PixelUi.Place((RectTransform)buttons[i].transform, PanelX + 10, y, PanelW - 20, OptionH - 2);
+                PixelUi.Place((RectTransform)buttons[i].transform, PanelX + 10, y, PanelW - 20, OptionH - 3);
                 labels[i].Text = option.Enabled || string.IsNullOrEmpty(option.Hint) ? option.Text : $"{option.Text}  ({option.Hint})";
-                labels[i].color = option.Enabled ? Theme.Night : Theme.Muted;
-                fills[i].color = option.Color ?? Theme.Ink;
+                Color fill = option.Color ?? Theme.Ink;
+                fills[i].color = fill;
+                // Koyu dolguda (kan kırmızısı, demir) siyah yazı okunmaz: açık yazı.
+                tints[i].SetColor(Luminance(fill) < 0.2f ? Theme.Ink : Theme.Night);
                 buttons[i].interactable = option.Enabled;
             }
+
+            // Gövde, başlıkla ilk seçenek arasındaki tüm boşluğu kullanır; uzun metin sığana dek küçülür.
+            int bodyTop = PanelY + HeaderH + 6;
+            int optionsTop = bottom - current.Length * OptionH;
+            PixelUi.Place(body.rectTransform, PanelX + 12, bodyTop, PanelW - 24, Math.Max(14, optionsTop - 6 - bodyTop));
         }
 
         public void Hide() => root.SetActive(false);
+
+        private static float Luminance(Color c) => 0.2126f * c.linear.r + 0.7152f * c.linear.g + 0.0722f * c.linear.b;
 
         private void Choose(int index)
         {
